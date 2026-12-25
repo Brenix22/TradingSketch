@@ -1,0 +1,125 @@
+/* Compact, glass-backed chart controls. */
+.pane-indicators .pane-indicator {
+  font:12px/20px "Segoe UI",sans-serif;gap:4px;padding:0 3px;color:var(--appearance-chart-text,#161616);
+  border-radius:3px;border:1px solid transparent;outline:none;
+}
+.pane-indicator .pane-indicator-args {color:#76777d;overflow:hidden;text-overflow:ellipsis}
+.pane-indicator .pane-indicator-args:empty {display:none}
+.pane-indicator .pane-indicator-controls {flex:none;gap:1px;background:none;color:inherit;box-shadow:none}
+.pane-indicator .pane-indicator-controls button {width:26px;height:20px;min-height:0;background:none;color:inherit;border:0;border-radius:4px;box-shadow:none}
+.pane-indicator .pane-indicator-controls button svg {width:16px;height:16px}
+.pane-indicator .pane-indicator-controls button:is(:hover,:focus-visible) {background:#8883}
+.pane-indicators .pane-indicator:is(:hover,:focus-within,.menu-open) {border-color:#aaa8;background:#ffffffea;color:#151515}
+.pane-indicators .pane-indicator:is(:focus-within,.menu-open) {border-color:#477bff}
+.pane-indicator.menu-open .pane-indicator-controls {opacity:1;pointer-events:auto}
+.pane-indicator[data-hidden=true] :is(.pane-indicator-args,.pane-indicator-name) {opacity:.5}
+.collapse-studies {min-width:28px;line-height:17px}
+.study-scale-marks {position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+.study-scale-marks span {position:absolute;transform:translateY(-50%);font:11px/17px "Segoe UI";color:white;padding:0 4px;white-space:nowrap;border-radius:2px;text-shadow:0 1px 2px #0008}
+#indicator-menu {inset:0 auto auto 0;position:fixed;width:0;height:0;padding:0;border:0;margin:0;overflow:visible;background:transparent;outline:0}
+#indicators-dialog[data-single=true],.iv-info,#indicators-dialog .iv-defaults {
+  background:rgba(38,38,38,.925);backdrop-filter:blur(16px);color:#c9c9c9;
+  box-shadow:0 4px 13px #0007,0 1px 5px #0005;border:none;font:13px/1.35 "Segoe UI",sans-serif
+}
+.iv-info {padding:22px;border-radius:16px;overflow-wrap:anywhere}
+.iv-info button {display:block;margin:16px 0 0 auto}
+#indicators-dialog[data-single=true] {width:min(384px,calc(100vw - 12px));max-height:calc(100dvh - 14px);border-radius:18px;overflow:hidden;--line:#555}
+#indicators-dialog[data-single=true][open] {display:flex;flex-direction:column}
+#indicators-dialog[data-single=true][data-page=visibility] {width:min(462px,calc(100vw - 12px))}
+#indicators-dialog[data-single=true]::backdrop {background:transparent}
+#indicators-dialog[data-single=true] header {padding:15px 14px 10px 20px;gap:4px;flex:none;cursor:move;touch-action:none;user-select:none}
+#indicators-dialog[data-single=true] h2 {flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:19px;line-height:28px;font-weight:600;letter-spacing:-.3px}
+#indicators-dialog[data-single=true] header button {display:grid;place-items:center;min-height:0;width:30px;height:30px;padding:0}
+#indicators-dialog[data-single=true] .iv-pin svg {width:19px;height:19px}
+#indicators-dialog[data-single=true] .iv-pin[aria-pressed=true] {background:#eee;color:#171717}
+#indicators-dialog[data-single=true] :is(.study-browse,.study-browser,#active-indicators,.iv-form) {display:flex;flex-direction:column;min-height:0;padding:0;margin:0;overflow:visible;flex-wrap:nowrap;align-items:stretch;border:0;gap:0}
+#indicators-dialog[data-single=true] .study-browser>nav {display:none}
+#indicators-dialog[data-single=true] .iv-form .iv-tabs {display:flex;flex:none;flex-direction:row;align-items:center;gap:20px;overflow:visible;margin:0 20px;padding:0;border:0;border-bottom:4px solid #ffffff18}
+#indicators-dialog[data-single=true] .iv-tabs button {position:relative;font-size:15px;font-weight:600;padding:7px 0 9px;min-height:0;background:transparent;color:#bababa}
+#indicators-dialog[data-single=true] .iv-tabs button[aria-selected=true]::after {content:"";position:absolute;inset:auto 0 -4px;height:4px;background:#eee;border-radius:3px}
+#indicators-dialog[data-single=true] .iv-tabs button:hover {color:white}
+#indicators-dialog .iv-body {overflow:auto;min-height:0;max-height:62dvh;scrollbar-width:thin;scrollbar-color:#96969680 transparent;padding:8px 20px 10px}
+#indicators-dialog .iv-body section {display:grid;grid-template-columns:100%;gap:0;align-items:center}
+#indicators-dialog .iv-body h4 {margin:17px 0 8px;padding:0;border:none;width:100%;color:#9e9e9e;font-weight:500;letter-spacing:.25px;text-transform:uppercase;font-size:10px}
+#indicators-dialog .iv-body h4:not(:first-child) {margin-top:24px}
+#indicators-dialog[data-single=true] .iv-body label {font:13px/1.3 "Segoe UI",sans-serif;color:#c9c9c9;margin:0;gap:9px;min-height:34px}
+#indicators-dialog[data-single=true] .iv-body label.iv-check {display:flex;align-items:center;justify-content:flex-start;cursor:pointer}
+#indicators-dialog[data-single=true] .iv-body label.iv-field {display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:12px;min-height:49px}
+#indicators-dialog .iv-form .iv-body :is(input,select) {max-width:100%;min-width:0;width:100%;height:34px;min-height:0;box-sizing:border-box;margin:0;padding:0 8px;border:1px solid #1d1d1d60;border-radius:7px;color:inherit;font:inherit;background:#2626261f}
+#indicators-dialog .iv-form .iv-body select option {background:#303030;color:#eee}
+#indicators-dialog .iv-form .iv-body input[type=checkbox] {flex:none;width:18px;height:18px;accent-color:#f1f1f1;cursor:pointer;padding:0}
+#indicators-dialog .iv-form .iv-body input[type=color] {width:34px;height:34px;padding:4px;border:1px solid #595959;cursor:pointer}
+#indicators-dialog .iv-form .iv-body input[type=color]::-webkit-color-swatch-wrapper {padding:0}
+#indicators-dialog .iv-form .iv-body input[type=color]::-webkit-color-swatch {border:0;border-radius:3px}
+#indicators-dialog .iv-form .iv-body :is(input,select):focus-visible {outline:1px solid #5384ff}
+#indicators-dialog .iv-form .iv-line {display:grid;grid-template-columns:1fr 36px 64px;gap:8px;align-items:center;margin:8px 0}
+#indicators-dialog .iv-form .iv-range {display:grid;grid-template-columns:105px 1fr 1.15fr 1fr;align-items:center;gap:8px;height:50px}
+#indicators-dialog .iv-range:has(:disabled) :is(.iv-track,[type=number]) {opacity:.35}
+.iv-track {position:relative;height:10px;background:linear-gradient(to right,#555 var(--from),#eee var(--from) var(--to),#555 var(--to));border-radius:8px}
+#indicators-dialog .iv-form .iv-body .iv-track input {position:absolute;inset:0;appearance:none;pointer-events:none;height:10px;background:none;padding:0;border:0}
+.iv-track input::-webkit-slider-thumb {appearance:none;pointer-events:auto;width:12px;height:12px;border:2px solid #eee;border-radius:50%;background:#000;cursor:ew-resize}
+#indicators-dialog .iv-footer {display:flex;flex:none;position:relative;gap:11px;align-items:center;padding:18px 20px 14px}
+#indicators-dialog .iv-footer button {display:block;min-height:0;height:34px;white-space:nowrap;padding:0 11px;border:1px solid #eee;color:white;font-size:13px;font-weight:500;border-radius:8px}
+#indicators-dialog .iv-footer>button:first-child {margin-right:auto;border-color:#1d1d1d66;color:#c5c5c5}
+#indicators-dialog .iv-footer button[type=submit] {background:#f1f1f1;color:#171717}
+#indicators-dialog .iv-defaults {position:absolute;left:15px;bottom:54px;padding:6px;border-radius:10px}
+#indicators-dialog .iv-defaults button {text-align:left;border:none;width:100%}
+#indicators-dialog[data-single=true] #indicator-feedback:not([hidden]){flex:none;padding:6px 18px;font-size:12px}
+@media(max-width:425px){
+ #indicators-dialog[data-single=true] .iv-form .iv-tabs{gap:12px;margin:0 12px}
+ #indicators-dialog[data-single=true] .iv-tabs button{font-size:13px}
+ #indicators-dialog .iv-body{padding:8px 12px}
+ #indicators-dialog .iv-form .iv-range{grid-template-columns:84px 1fr 1fr 1fr;gap:5px}
+ #indicators-dialog .iv-footer{padding:12px;gap:6px}
+}
+
+/* Pane actions follow the indicator's own plot and stay clear of its scale. */
+.pane-buttons {
+  position:absolute;z-index:5;display:flex;gap:3px;left:4px;justify-content:flex-end;
+  pointer-events:none;align-items:center;
+}
+.pane-buttons button {
+  display:grid;place-items:center;min-height:0;min-width:0;width:22px;height:22px;padding:0;
+  background:#fffffff5;color:#202020;border:1px solid #0002;border-radius:4px;
+  opacity:0;pointer-events:none;cursor:pointer;
+}
+.pane-buttons:is([data-hover],:focus-within,:hover) button {opacity:1;pointer-events:auto}
+.pane-buttons button:is(:hover,:focus-visible) {background:#eee;border-color:#aaa}
+.pane-buttons svg {width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.1;stroke-linecap:round;stroke-linejoin:round}
+.pane-caption {position:absolute;left:4px;font-size:12px;color:var(--appearance-scale-text,#666)}
+.pane-buttons:is([data-hover],:focus-within) .pane-caption {max-width:calc(100% - 130px);overflow:hidden;white-space:nowrap}
+:is(.chart-content,.other-chart) > :is(.panel-caption,.chart-legend) {translate:0 var(--candle-top,0px)}
+.pane-maximized > :is(.panel-caption,.chart-legend,.collapse-studies,.alert-layer) {visibility:hidden}
+
+#indicators-dialog[data-single=true]:has([data-indicator=RSI],[data-indicator=MAPPER]) {width:min(434px,calc(100vw - 12px))}
+#indicators-dialog .mapper-row {
+  display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:8px;align-items:center;
+  min-height:50px;
+}
+#indicators-dialog .mapper-row:has(> input[type=color]) {grid-template-columns:minmax(0,1fr) 34px 34px 16px}
+#indicators-dialog .mapper-breaks {grid-template-columns:minmax(0,1fr) 154px;gap:18px}
+#indicators-dialog[data-single=true] .iv-body .mapper-row label.iv-field:has(select) {
+  grid-template-columns:minmax(0,1fr) 100px;
+}
+#indicators-dialog .iv-form[data-indicator=MAPPER] .iv-body h4 {margin-top:24px;margin-bottom:16px}
+#indicators-dialog .iv-form[data-indicator=MAPPER] .iv-body h4:not(:first-child) {margin-top:34px}
+#indicators-dialog .iv-form[data-indicator=MAPPER] .iv-body {max-height:68dvh}
+@media(max-width:425px){
+  #indicators-dialog .mapper-row,
+  #indicators-dialog .mapper-breaks {grid-template-columns:minmax(0,1fr) 86px;gap:6px}
+  #indicators-dialog .mapper-row:has(> input[type=color]) {grid-template-columns:minmax(0,1fr) 34px 34px}
+}
+#indicators-dialog .iv-form .rsi-row {
+  display:grid;grid-template-columns:minmax(0,1fr) 34px 40px 70px;gap:5px;
+  min-height:46px;align-items:center;
+}
+#indicators-dialog .iv-form .rsi-row button {
+  border:1px solid #fff3;display:grid;place-items:center;height:34px;padding:4px;
+}
+.rsi-sample {display:block;width:27px}
+.rsi-details {grid-column:2/-1;display:grid;grid-template-columns:1fr 54px;gap:6px;margin-bottom:8px}
+#indicators-dialog .iv-body .iv-field:has(:disabled) {opacity:.5}
+.pane-indicator-value span+span {margin-left:7px}
+@media(max-width:425px){
+  #indicators-dialog .iv-form .rsi-row {grid-template-columns:minmax(0,1fr) 34px 36px 54px;gap:3px}
+}

@@ -1,0 +1,69 @@
+.app-header .chart-toolbar #intervals button,
+.app-header .chart-toolbar #interval-picker-button {
+  background:transparent; color:#bdbdbd; min-width:19px; padding:0 4px; min-height:32px;
+  border:0; border-radius:6px; font-size:13px; font-weight:500;
+}
+.app-header .chart-toolbar #intervals button:is([aria-pressed=true],:hover),
+.app-header .chart-toolbar #interval-picker-button:is([aria-expanded=true],:hover) {
+  background:#303030; color:#eee;
+}
+.app-header .intervals { max-width:min(36vw,480px); }
+#drawing-intervals details { grid-column:1/-1; }
+#drawing-intervals summary { cursor:pointer; padding:6px; }
+#drawing-intervals details::details-content { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.app-header .chart-toolbar #interval-picker-button[aria-expanded=true] { transform:rotate(180deg); }
+#interval-picker {
+  width:min(314px,calc(100vw - 12px)); padding:12px 12px 15px; border:0; border-radius:18px;
+  color:#d5d5d5; background:rgba(42,42,42,.96); backdrop-filter:blur(16px);
+  box-shadow:0 4px 13px #0008,0 1px 5px #0005; font:13px/1.3 "Segoe UI",sans-serif;
+  overflow:hidden;
+}
+#interval-picker[open] { display:flex; flex-direction:column; }
+#interval-picker.anchored {
+  position:fixed; margin:0; inset:var(--tf-top) auto auto var(--tf-left);
+  border-radius:12px; max-height:calc(100dvh - var(--tf-top) - 6px);
+}
+#interval-picker .tf-title { display:flex; align-items:center; justify-content:space-between; padding-left:4px; min-height:28px; margin-bottom:11px; }
+#interval-title { font-size:14px; font-weight:600; }
+#interval-picker button { background:none; border:none; font:inherit; min-width:0; min-height:0; padding:0; color:inherit; border-radius:7px; }
+#interval-picker .tf-edit { display:grid; place-items:center; height:28px; width:28px; }
+#interval-picker button[hidden] { display:none; }
+#interval-picker .tf-edit:is(:hover,[aria-pressed=true]) { background:#555; }
+#interval-picker .tf-input { position:relative; }
+#interval-picker input { padding:6px 32px 6px 8px; background:transparent; border:1px solid #191919; border-radius:8px; outline:none; color:#eee; font-size:13px; }
+#interval-picker input::placeholder { color:#aaa; }
+#interval-picker .tf-input button { position:absolute; right:8px; top:9px; width:16px; height:16px; line-height:14px; background:#666; color:#151515; border-radius:50%; font-weight:bold; }
+.tf-options { margin:2px -8px -8px; padding:0 8px 8px; overflow:auto; scrollbar-width:thin; }
+#interval-picker .tf-custom { flex:none; margin:15px 2px -4px; padding-top:9px; border-top:1px solid #494949; }
+.tf-custom summary { display:flex; align-items:center; gap:9px; cursor:pointer; padding:3px 2px; }
+.tf-custom summary::before { content:'+'; font-size:19px; line-height:1; }
+.tf-custom[open] summary::before { content:'−'; }
+.tf-custom summary:hover { color:white; }
+.tf-custom form { display:grid; grid-template-columns: minmax(64px,1fr) 108px auto; gap:6px; margin:10px 0 6px; }
+#interval-picker .tf-custom :is(input,select) { width:100%; min-width:0; height:32px; border:1px solid #565656; background:#1b1b1b; border-radius:6px; padding:4px 6px; color:#eee; }
+#interval-picker .tf-custom button { background:#eee; color:#111; font-weight:600; padding:0 9px; }
+#interval-picker .tf-custom button:hover { background:white; }
+#interval-picker .tf-custom :focus-visible { outline:2px solid #6091ff; outline-offset:1px; }
+.tf-custom [role=status] { font-size:12px; color:#bbb; }
+.tf-custom:has([aria-invalid=true]) [role=status] { color:#ffa49e; }
+.tf-group { font-size:10px; text-transform:uppercase; color:#aaa; margin:15px 2px 8px; }
+.tf-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+.tf-cell,.tf-row { position:relative; }
+#interval-picker .tf-cell button[data-interval] { border:1px solid #181818; width:100%; height:28px; }
+#interval-picker .tf-cell button[data-interval]:hover { background:#484848; }
+#interval-picker .tf-cell button[data-interval][aria-pressed=true] { background:#f2f2f2; color:#090909; border-color:#f2f2f2; }
+#interval-picker .tf-star { position:absolute; top:-7px; right:-5px; width:20px; height:20px; display:grid; place-items:center; opacity:0; }
+.tf-star svg { fill:#444; stroke:#f5f5f5; stroke-width:1.3; }
+.tf-star[aria-pressed=true] svg { fill:#f5f5f5; stroke:#111; }
+#interval-picker :is(.tf-cell,.tf-row):hover .tf-star,
+#interval-picker .tf-star:is(:focus-visible,[aria-pressed=true]) { opacity:1; }
+.tf-row { margin-inline:-4px; }
+.tf-row:first-child { margin-top:8px; }
+#interval-picker .tf-row button[data-interval] { height:32px; width:100%; text-align:left; padding-inline:8px 32px; background:#111; border-radius:6px; }
+#interval-picker .tf-row button[data-interval]:hover { background:#222; }
+#interval-picker .tf-row.highlight button[data-interval] { box-shadow:inset 0 0 0 2px #2962ff; }
+#interval-picker .tf-row .tf-star { top:6px; right:6px; }
+@media (hover:none) { #interval-picker .tf-star { opacity:1; } }
+@media (max-width:510px) {
+  .app-header .chart-toolbar #interval-picker-button[aria-expanded=true] { transform:none; }
+}

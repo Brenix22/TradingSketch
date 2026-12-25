@@ -1,0 +1,24 @@
+{
+  "name": "market-lens",
+  "version": "0.6.14",
+  "productName": "Market Lens",
+  "private": true,
+  "description": "A local Windows market charting and research workspace.",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && esbuild src/renderer.mts --bundle --minify --platform=browser --target=chrome150 --outfile=dist/ui.js",
+    "start": "npm run build && electron .",
+    "test": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-test-coverage --test test/*.test.ts",
+    "package": "npm run build && electron-packager . \"Market Lens\" --platform=win32 --out=release/v%npm_package_version% --overwrite --asar --icon=ui/icon.ico --ignore=^/reports --ignore=^/market-lens --ignore=^/src --ignore=^/test --ignore=^/docs --ignore=^/release --ignore=^/tsconfig --ignore=^/scripts --ignore=^/[.]smoke"
+  },
+  "dependencies": {
+    "klinecharts": "10.1.1"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.0.0",
+    "@types/node": "^24.0.0",
+    "electron": "45.4.1",
+    "esbuild": "^0.28.0",
+    "typescript": "~5.9.3"
+  }
+}

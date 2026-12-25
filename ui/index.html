@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Market Lens</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="appearance.css">
+  <link rel="stylesheet" href="drawing.css">
+  <link rel="stylesheet" href="workspace.css">
+  <link rel="stylesheet" href="layouts.css">
+  <link rel="stylesheet" href="studies.css">
+  <link rel="stylesheet" href="alerts.css">
+  <link rel="stylesheet" href="intervals.css">
+  <link rel="stylesheet" href="indicator-controls.css">
+  <link rel="stylesheet" href="settings.css">
+  <script src="../dist/ui.js" defer></script>
+</head>
+<body>
+  <div class="chart-titlebar">
+    <div class="tab-strip">
+      <div id="chart-tabs" role="tablist" aria-label="Открытые графики"></div>
+      <button id="new-chart-tab" type="button" aria-label="Новая вкладка графика" title="Новая вкладка графика (Ctrl+T)" aria-haspopup="dialog">+</button>
+      <button id="layout-button" type="button" title="Выбрать расположение графиков" aria-label="Выбрать расположение графиков" popovertarget="layout-menu"></button>
+      <div id="layout-menu" popover="auto" role="group" aria-label="Расположение графиков"></div>
+      <button id="workspaces-button" type="button" aria-label="Рабочие пространства" title="Рабочие пространства" aria-haspopup="dialog" aria-controls="workspaces-dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M4 9h16M11 9v10"/></svg>
+        <span>Рабочие пространства</span>
+      </button>
+      <button id="alerts-button" type="button" aria-haspopup="dialog" title="Оповещения · Создать Alt+A" aria-label="Оповещения"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0c0 5 2 6 2 7H3c0-1 2-2 2-7ZM9 20q3 3 6 0"/></svg><span></span></button>
+      <button id="chart-shortcuts-button" type="button" aria-label="Горячие клавиши" aria-haspopup="dialog" aria-controls="chart-shortcuts" title="Горячие клавиши (?)">?</button>
+    </div>
+  </div>
+  <header class="app-header">
+    <div class="brand" aria-label="Market Lens">
+      <span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 17.5 11 6l3 4.9M20 17.5h-9.3l4.2-7 5.1 7Z" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span>Market Lens</span>
+    </div>
+      <div class="instrument">
+        <div>
+          <div class="instrument-title"><h2><button id="symbol-picker-button" type="button" aria-haspopup="dialog" title="Выбрать инструмент или биржу"><span id="instrument-title">BTCUSDT</span><svg class="symbol-search-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="5"/><path d="m14.2 14.2 4.3 4.3"/></svg></button></h2></div>
+          <p id="instrument-name" class="instrument-name">Биткоин</p>
+        </div>
+        <div class="quote">
+          <div class="quote-value"><span id="market-type"></span><div id="quote">—</div></div>
+          <span id="quote-change"></span>
+        </div>
+      </div>
+        <div class="chart-toolbar">
+          <div class="interval-controls">
+            <div class="intervals" id="intervals" role="group" aria-label="Интервал графика"></div>
+            <button id="interval-picker-button" type="button" aria-haspopup="dialog" aria-label="Выбрать интервал" title="Выбрать интервал (введите число)">⌄</button>
+          </div>
+          <div class="chart-options">
+            <label class="chart-type-control"><span class="sr-only">Тип графика</span><select id="chart-type" aria-label="Тип графика" title="Тип графика">
+              <option value="candlestick">Свечи</option><option value="ohlc">Бары</option><option value="line">Линия</option><option value="area">Область</option>
+            </select></label>
+            <button id="average" type="button" aria-pressed="false" title="Показать или скрыть скользящую среднюю за 20 периодов">MA 20</button>
+            <button id="indicators" type="button" aria-haspopup="dialog" aria-label="Индикаторы" title="Индикаторы"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17.5 8.5 10l3.2 4.3 3.7-7.5 4.6 4.7"/></svg><span class="chart-control-label">Индикаторы</span></button>
+            <button id="latest" type="button" aria-label="К последней свече" title="Перейти к последней свече">К последней <span aria-hidden="true">→</span></button>
+            <button id="appearance" type="button" aria-haspopup="dialog" aria-label="Оформление графика" title="Оформление графика"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h8m4 0h4M4 12h3m4 0h9M4 17h11m4 0h1M13 5v4m-4 1v4m8 1v4"/></svg><span class="chart-control-label">Оформление</span></button>
+          </div>
+          <div class="chart-history-actions" role="group" aria-label="История изменений графика и рисунков">
+            <button id="drawing-undo" type="button" aria-label="Отменить изменение" title="Отменить изменение (Ctrl+Z)" aria-keyshortcuts="Control+Z" disabled><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5 3.5 8.5 7 12M3.5 8.5H11a5 5 0 0 1 5 5v1"/></svg></button>
+            <button id="drawing-redo" type="button" aria-label="Повторить изменение" title="Повторить изменение (Ctrl+Y)" aria-keyshortcuts="Control+Y" disabled><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="m13 5 3.5 3.5L13 12m3.5-3.5H9a5 5 0 0 0-5 5v1"/></svg></button>
+          </div>
+        </div>
+    <div class="header-controls">
+      <button id="snapshot" class="icon-button" type="button" popovertarget="snapshot-menu" aria-label="Сделать снимок графика" title="Сделать снимок графика">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h4l2-3h6l2 3h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><circle cx="12" cy="12.5" r="4.3"/></svg>
+      </button>
+      <div id="snapshot-menu" popover="auto" role="group" aria-label="Скриншот графика">
+        <div>Скриншот графика</div>
+        <button id="snapshot-save" type="button" aria-keyshortcuts="Control+Alt+S"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 2v13m-5-5 5 5 5-5M3 14v6h18v-6"/></svg>Скачать изображение<kbd>Ctrl + Alt + S</kbd></button>
+        <button id="snapshot-copy" type="button" aria-keyshortcuts="Control+Shift+S"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="7" width="13" height="14" rx="1"/><path d="M7 4V2h14v14h-2"/></svg>Копировать изображение<kbd>Ctrl + Shift + S</kbd></button>
+      </div>
+      <div id="snapshot-result" role="status" hidden></div>
+      <button id="header-more" type="button" popovertarget="header-menu" aria-label="Параметры графика и данных" title="Параметры графика и данных">Параметры ▾</button>
+      <div id="header-menu" popover="auto" aria-label="Параметры графика и данных"></div>
+      <button class="import-button" id="import" type="button" aria-label="Импорт CSV" title="Импорт CSV">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m-4 4 4-4 4 4M5 14v5h14v-5"/></svg><span>Импорт CSV</span>
+      </button>
+      <button id="sidebar-toggle" class="icon-button" type="button" aria-label="Показать или скрыть боковую панель" aria-expanded="true" aria-controls="workspace-sidebar" title="Показать или скрыть боковую панель">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M14.5 5v14m3-11h.1m-.1 3h.1m-.1 3h.1" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <main class="main">
+      <section id="chart-panel" class="chart-shell" role="tabpanel" aria-label="Рабочая область графика">
+        <div class="drawing-toolbar" role="group" aria-label="Инструменты рисования">
+          <button class="pointer-tool" type="button" data-tool="pointer" aria-pressed="true" aria-label="Указатель" title="Указатель (Esc)">↖</button>
+          <button id="tools-menu-button" type="button" aria-label="Инструменты рисования" aria-expanded="false" aria-controls="tools-menu" title="Инструменты рисования"><span class="rail-tools-icon" aria-hidden="true">▦</span><span class="tools-full-label" aria-hidden="true">Инструменты рисования</span><span class="tools-short-label" aria-hidden="true">Инструменты</span> <span aria-hidden="true">⌄</span></button>
+          <div class="rail-spacer" aria-hidden="true"></div>
+          <button id="ruler-tool" type="button" aria-label="Линейка" aria-pressed="false" title="Линейка (Shift + клик на графике)"><span class="object-icon" aria-hidden="true"></span></button>
+          <label class="rail-magnet">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13V5h5v8a3 3 0 0 0 6 0V5h5v8a8 8 0 0 1-16 0ZM4 9h5m6 0h5"/></svg>
+            <span id="drawing-snap-mode" aria-hidden="true">Выкл.</span>
+            <select id="drawing-snap" aria-label="Режим магнита" aria-describedby="drawing-snap-hint">
+              <option value="off">Без магнита</option>
+              <option value="weak">Слабый магнит</option>
+              <option value="strong">Сильный магнит</option>
+            </select>
+            <span id="drawing-snap-hint" class="rail-magnet-hint">Удерживайте Ctrl для временного сильного магнита.</span>
+          </label>
+          <button class="rail-options-button" type="button" aria-label="Параметры рисования" title="Параметры рисования" popovertarget="drawing-options-menu">⚙</button>
+          <button id="favorites-toggle" type="button" aria-label="Скрыть избранные инструменты" aria-pressed="true" title="Показать или скрыть избранные инструменты">★</button>
+          <div class="drawing-options" id="drawing-options-menu" popover="auto">
+            <button id="drawing-visibility" type="button" aria-label="Скрыть все рисунки" aria-pressed="false" title="Скрыть рисунки (Ctrl+Alt+H)">◉</button>
+          </div>
+        </div>
+        <div id="tools-menu" class="tools-menu" hidden>
+          <div class="tools-menu-heading"><strong>Инструменты рисования</strong><span>★ Избранное</span></div>
+          <div id="tools-list"></div>
+        </div>
+        <div id="object-toolbar" class="object-toolbar" aria-label="Выбранный рисунок" role="group" hidden>
+          <span id="selected-object-name" class="drawing-sr-only"></span>
+          <button id="object-grip" type="button" title="Переместить панель мышью или стрелками" aria-label="Переместить панель">⠿</button>
+          <button id="object-templates" type="button" aria-label="Шаблоны рисунка" title="Шаблоны рисунка"></button>
+          <label class="object-color stroke-swatch" title="Цвет линии"><input id="object-stroke" type="color" aria-label="Цвет линии"></label>
+          <label class="object-color" id="object-fill-control" title="Цвет заливки"><span>Заливка</span><input id="object-fill" type="color" aria-label="Цвет заливки"></label>
+          <div id="object-more-menu" popover="auto" class="drawing-template-menu">
+          <label class="object-color" title="Цвет текста"><span>Цвет текста</span><input id="object-text-color" type="color" aria-label="Цвет текста"></label>
+          <select id="object-width" aria-label="Толщина линии" title="Толщина линии">
+            <option value="1">1 пкс</option><option value="2">2 пкс</option><option value="3">3 пкс</option><option value="4">4 пкс</option><option value="5">5 пкс</option><option value="6">6 пкс</option><option value="7">7 пкс</option><option value="8">8 пкс</option>
+          </select>
+          <select id="object-dash" aria-label="Стиль линии" title="Стиль линии">
+            <option value="solid">Сплошная</option><option value="dashed">Штриховая</option><option value="dotted">Точечная</option>
+          </select>
+          <button id="object-hide" type="button" aria-pressed="false"></button>
+          </div>
+          <button id="edit-object" type="button" title="Изменить свойства рисунка" aria-label="Изменить свойства рисунка"></button>
+          <button id="object-crossing" type="button" aria-label="Оповещение о пересечении ценой" aria-pressed="false" hidden></button>
+          <button id="object-lock" type="button" aria-pressed="false"></button>
+          <button id="delete-drawing" type="button" title="Удалить выбранный рисунок (Delete)" aria-label="Удалить выбранный рисунок"></button>
+          <button id="object-more" type="button" popovertarget="object-more-menu" aria-label="Другие действия с рисунком" title="Другие действия с рисунком"></button>
+        </div>
+        <div class="chart-content">
+          <div id="line-alert" hidden><span role="status" id="line-alert-message"></span><button type="button" id="dismiss-line-alert" aria-label="Закрыть оповещение о пересечении ценой">×</button></div>
+          <div class="chart-legend" id="ohlc"></div>
+          <div id="chart" role="group" tabindex="0" aria-label="График цены и объёма"></div>
+          <div class="chart-loading" role="status"><span aria-hidden="true"></span>Загрузка свечей</div>
+          <div id="empty-chart" class="empty-chart" hidden></div>
+          <div id="chart-navigation" class="chart-navigation" role="group" aria-label="Навигация по графику">
+            <button type="button" data-chart-action="zoom-out" aria-label="Уменьшить масштаб по времени" title="Уменьшить масштаб (Ctrl+↓)">−</button>
+            <button type="button" data-chart-action="zoom-in" aria-label="Увеличить масштаб по времени" title="Увеличить масштаб (Ctrl+↑)">+</button>
+            <button type="button" data-chart-action="pan-left" aria-label="К более ранним свечам" title="К более ранним свечам (Ctrl+←)">‹</button>
+            <button type="button" data-chart-action="pan-right" aria-label="К более поздним свечам" title="К более поздним свечам (Ctrl+→)">›</button>
+            <button type="button" data-chart-action="reset" aria-label="Сбросить вид графика" title="Сбросить вид графика (Alt+R)">↺</button>
+          </div>
+        </div>
+        <footer class="chart-footer">
+          <span id="status" role="status"><i aria-hidden="true"></i><span>Загрузка свечей</span></span>
+          <span id="drawing-save-status" role="status" hidden></span>
+          <span id="backfill-progress" role="status" hidden></span>
+          <button id="backfill" type="button" hidden>Скачать историю</button>
+          <span id="history"></span>
+          <span id="timezone" class="timezone">UTC</span>
+        </footer>
+      </section>
+    </main>
+    <div id="sidebar-divider" role="separator" tabindex="0" aria-label="Изменить ширину панели котировок" aria-orientation="vertical" aria-controls="workspace-sidebar" title="Перетащите границу, чтобы изменить ширину панели"></div>
+    <div id="sidebar-backdrop" hidden></div>
+    <aside class="sidebar" id="workspace-sidebar" aria-label="Боковая панель">
+      <header class="sidebar-heading"><h2 id="sidebar-title">Список котировок</h2><button id="sidebar-close" type="button" class="icon-button" aria-label="Закрыть боковую панель" title="Закрыть боковую панель"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+      <div class="sidebar-tabs" role="tablist" aria-label="Панели рабочей области" aria-orientation="vertical">
+        <button type="button" role="tab" id="watchlist-tab" aria-label="Список котировок" title="Список котировок" aria-controls="watchlist-panel" aria-selected="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 8h6m-6 4h6m-6 4h3"/></svg>
+        </button>
+        <button type="button" role="tab" id="alerts-tab" aria-label="Оповещения" title="Оповещения" aria-controls="alerts-panel" aria-selected="false" tabindex="-1">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8.5"/><path d="M12 8v5l-3 2M2 6l4-4m12 0 4 4M6 20l-1 2m13-2 1 2"/></svg><span class="alert-count"></span>
+        </button>
+        <button type="button" role="tab" id="objects-tab" aria-label="Дерево объектов" title="Дерево объектов" aria-controls="objects-panel" aria-selected="false" tabindex="-1">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 4 8 4.5-8 4.5-8-4.5L12 4ZM4 12l8 4.5 8-4.5m-16 4 8 4.5 8-4.5"/></svg>
+        </button>
+        <button type="button" id="study-editor-button" title="Редактор индикаторов" aria-label="Редактор индикаторов"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 3l-4 18"/></svg></button>
+      </div>
+      <section class="sidebar-panel" role="tabpanel" id="alerts-panel" aria-labelledby="alerts-tab" hidden></section>
+      <section class="sidebar-panel" role="tabpanel" id="watchlist-panel" aria-labelledby="watchlist-tab">
+        <div class="watchlist-tools"><button id="watchlist-edit" type="button" aria-haspopup="dialog">Изменить список</button><button id="watchlist-more" type="button" aria-label="Действия со списком котировок" title="Действия со списком котировок" aria-haspopup="menu">•••</button></div>
+        <div class="watch-columns" role="group" aria-label="Сортировка списка котировок">
+          <button type="button" data-watch-sort="symbol"><span>Инструмент</span><span class="sort-direction" aria-hidden="true"></span></button>
+          <button type="button" data-watch-sort="price"><span>Цена</span><span class="sort-direction" aria-hidden="true"></span></button>
+          <button type="button" data-watch-sort="change" title="Изменение от открытия дневной свечи (00:00 UTC)"><span>Изм.</span><span class="sort-direction" aria-hidden="true"></span></button>
+          <button type="button" data-watch-sort="percent" title="Изменение от открытия дневной свечи в процентах (00:00 UTC)"><span>Изм. %</span><span class="sort-direction" aria-hidden="true"></span></button>
+        </div>
+        <div id="watchlist"></div>
+        <p class="panel-status" id="watchlist-empty" hidden>Список котировок пуст. Нажмите «Изменить список», чтобы добавить инструменты.</p>
+        <p id="watch-status" class="panel-status" hidden></p>
+      </section>
+      <section class="sidebar-panel" role="tabpanel" id="objects-panel" aria-labelledby="objects-tab" hidden>
+        <div class="objects-heading"><span id="object-symbol"></span><span id="object-count"></span></div>
+        <div id="object-tree" aria-label="Объекты и индикаторы на графике"></div>
+        <p class="panel-status" id="object-empty">Чтобы добавить объект, нарисуйте его на графике.</p>
+      </section>
+    </aside>
+  </div>
+
+  <dialog id="quick-picker" class="quick-picker" aria-labelledby="picker-title">
+    <form>
+      <header><h2 id="picker-title">Сменить инструмент</h2><button type="button" class="picker-close" aria-label="Закрыть окно выбора">×</button></header>
+      <input id="picker-input" type="text" role="combobox" aria-label="Поиск по списку" aria-expanded="true" aria-autocomplete="list" aria-controls="picker-options" autocomplete="off" maxlength="40">
+      <div id="picker-market-filters" role="group" aria-label="Фильтры рынков" hidden>
+        <button type="button" data-market-filter="all">Все</button>
+        <button type="button" data-market-filter="spot">Спот</button>
+        <button type="button" data-market-filter="future">Фьючерсы</button>
+        <button type="button" data-market-filter="local">Локальные</button>
+        <select id="picker-exchange" aria-label="Источник котировок">
+          <option value="">Все источники</option><option value="binance">Binance Futures</option>
+          <option value="binance-spot">Binance Spot</option><option value="bybit-spot">Bybit Spot</option><option value="okx-spot">OKX Spot</option>
+        </select>
+      </div>
+      <div class="picker-options" id="picker-options" role="listbox" aria-labelledby="picker-title"></div>
+      <button type="submit" hidden>Открыть выбранное</button>
+    </form>
+  </dialog>
+  <dialog id="object-dialog" class="object-dialog" aria-labelledby="object-dialog-title">
+    <form method="dialog" id="object-form">
+      <header class="inspector-heading"><h2 id="object-dialog-title">Свойства рисунка</h2>
+        <button type="button" id="close-object-edit" aria-label="Закрыть свойства рисунка">×</button></header>
+      <div class="inspector-tabs" role="tablist" aria-label="Настройки рисунка">
+        <button type="button" role="tab" id="tab-style" aria-controls="panel-style">Стиль</button>
+        <button type="button" role="tab" id="tab-text" aria-controls="panel-text" hidden>Текст</button>
+        <button type="button" role="tab" id="tab-coordinates" aria-controls="panel-coordinates">Координаты</button>
+        <button type="button" role="tab" id="tab-visibility" aria-controls="panel-visibility">Видимость</button>
+      </div>
+      <div class="inspector-scroll">
+      <section id="panel-style" role="tabpanel" aria-labelledby="tab-style">
+      <div id="drawing-settings-mount"></div>
+      <div class="drawing-names">
+      <label for="object-name">Название</label>
+      <input id="object-name" maxlength="80" autocomplete="off">
+      <div>
+        <label id="object-note-label" for="object-note">Текст подписи</label>
+        <textarea id="object-note" rows="2"></textarea>
+      </div>
+      <div id="object-opacity-field">
+        <label for="object-opacity">Непрозрачность заливки (%)</label>
+        <input id="object-opacity" type="number" min="0" max="100" step="1" required>
+      </div>
+      </div>
+      </section>
+      <section id="panel-text" role="tabpanel" aria-labelledby="tab-text" hidden>
+        <div class="drawing-style-grid" id="object-text-style"></div>
+        <div id="note-format" hidden>
+          <label><input id="note-bold" type="checkbox" aria-label="Полужирный"><span aria-hidden="true">B</span></label>
+          <label><input id="note-italic" type="checkbox" aria-label="Курсив"><span aria-hidden="true">I</span></label>
+        </div>
+        <div id="object-text-content"></div>
+        <div id="note-options" hidden>
+          <div id="note-background-row"><label><input id="note-background" type="checkbox"> Фон</label></div>
+          <div id="note-border-row"><label><input id="note-border" type="checkbox"> Граница</label></div>
+          <div><label><input id="note-wrap" type="checkbox"> Перенос строк</label></div>
+        </div>
+        <div id="zone-type-controls" class="zone-type-controls">
+          <label><input type="checkbox" id="zone-bold"> Полужирный</label>
+          <label><input type="checkbox" id="zone-italic"> Курсив</label>
+          <label>Положение <select id="zone-placement"><option value="inside">Внутри</option><option value="above">Над фигурой</option><option value="below">Под фигурой</option></select></label>
+          <label>Выравнивание <select id="zone-align"><option value="left">По левому краю</option><option value="center">По центру</option><option value="right">По правому краю</option></select></label>
+        </div>
+      </section>
+      <section id="panel-coordinates" role="tabpanel" aria-labelledby="tab-coordinates" hidden>
+      <fieldset id="object-anchors">
+        <legend>Координаты (UTC)</legend>
+        <div id="object-anchor-fields"></div>
+      </fieldset>
+      </section>
+      <section id="panel-visibility" role="tabpanel" aria-labelledby="tab-visibility" hidden>
+        <h3>Показывать на интервалах</h3><div id="drawing-intervals"></div>
+      </section>
+      </div>
+      <p id="object-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="editor-templates" type="button">Шаблоны ▾</button>
+        <button id="cancel-object-edit" type="button">Отмена</button>
+        <button class="dialog-save" type="submit">Сохранить рисунок</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="workspaces-dialog" aria-labelledby="workspaces-title">
+    <header>
+      <h2 id="workspaces-title">Рабочие пространства</h2>
+      <form method="dialog"><button type="submit" aria-label="Закрыть" title="Закрыть (Esc)">×</button></form>
+    </header>
+    <p>Открытие пространства заменяет текущий набор вкладок. Рисунки остаются у своих инструментов.</p>
+    <form id="workspace-save">
+      <label for="workspace-name">Сохранить текущие вкладки</label>
+      <div>
+        <input id="workspace-name" name="name" type="text" placeholder="Название пространства" required maxlength="80" autocomplete="off" autofocus>
+        <button type="submit">Сохранить</button>
+      </div>
+    </form>
+    <p id="workspace-feedback" role="status" hidden></p>
+    <p id="workspace-empty">Сохранённых пространств пока нет.</p>
+    <ul id="workspace-snapshots" aria-label="Сохранённые пространства"></ul>
+  </dialog>
+  <dialog id="chart-shortcuts" aria-labelledby="chart-shortcuts-title">
+    <header>
+      <h2 id="chart-shortcuts-title">Горячие клавиши</h2>
+      <form method="dialog"><button type="submit" aria-label="Закрыть" title="Закрыть (Esc)">×</button></form>
+    </header>
+    <label for="chart-shortcuts-search">Поиск по действию или клавишам</label>
+    <input id="chart-shortcuts-search" type="search" placeholder="Например, «линейка» или Ctrl+Z" autofocus>
+    <div id="chart-shortcuts-results"></div>
+    <p id="chart-shortcuts-empty" role="status" hidden>Ничего не найдено</p>
+  </dialog>
+  <div id="favorites-rack" class="favorites-rack" data-floating="true" hidden>
+    <button id="favorites-move" type="button" aria-label="Переместить панель избранных инструментов" title="Перетащите панель или используйте стрелки. Home — вернуть исходное положение" class="favorites-grip">⠿</button>
+    <div id="favorites" role="group" aria-label="Избранные инструменты рисования"></div>
+  </div>
+</body>
+</html>
