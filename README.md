@@ -2,7 +2,7 @@
 
 **Explore price action across crypto markets.** Compare spot and perpetual charts, mark levels and save your analysis locally. Built with TypeScript, Electron, KLineChart and SQLite.
 
-[![Download Market Lens for Windows x64](https://img.shields.io/badge/Download_Windows_x64-v0.6.14-116856?style=for-the-badge&logo=windows&logoColor=white)](../../releases/download/v0.6.14/Market-Lens-0.6.14-Windows-x64.zip)
+[![Download Market Lens for Windows x64](https://img.shields.io/badge/Download_Windows_x64-v0.6.14-116856?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Brenix22/market-lens/releases/download/v0.6.14/Market-Lens-0.6.14-Windows-x64.zip)
 
 [Quick start](#quick-start) · [Chart examples](#chart-examples) · [Build from source](#build-and-test) · [Workspace guide](#workspace-guide) · [Roadmap](#roadmap)
 
