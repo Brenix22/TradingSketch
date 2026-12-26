@@ -1,10 +1,14 @@
-<div align="center">
-  <img src="ui/icon.png" width="76" alt="">
-  <h1>Market Lens</h1>
-  <p>Compare spot and perpetual markets side by side, annotate charts and revisit your analysis on Windows.</p>
-  <p><strong>Windows desktop</strong> · TypeScript · Electron · KLineChart · SQLite</p>
-  <p><a href="#quick-start">Quick start</a> · <a href="#compare-two-bitcoin-markets">Compare two Bitcoin markets</a> · <a href="#workspace-guide">Workspace guide</a></p>
-</div>
+![Market Lens — Desktop charting for Windows](docs/media/banner.svg)
+
+**Explore price action across crypto markets.** Compare spot and perpetual charts, mark levels and save your analysis locally. Built with TypeScript, Electron, KLineChart and SQLite.
+
+[![Download Market Lens for Windows x64](https://img.shields.io/badge/Download_Windows_x64-v0.6.14-116856?style=for-the-badge&logo=windows&logoColor=white)](../../releases/download/v0.6.14/Market-Lens-0.6.14-Windows-x64.zip)
+
+[Quick start](#quick-start) · [Chart examples](#chart-examples) · [Build from source](#build-and-test) · [Workspace guide](#workspace-guide) · [Roadmap](#roadmap)
+
+![BTCUSDT demo chart with a marked resistance zone, volume and RSI](docs/media/price-action.png)
+
+*BTCUSDT · 5 minutes · Simulated data. The highlighted zone marks several prior highs before a breakout.*
 
 ## What you can do
 
@@ -17,16 +21,32 @@
 
 ## Quick start
 
-Use **Windows**, **Node.js 24** and **npm**. From the repository directory, run the following commands.
+**Portable Windows build** · Download the ZIP above, extract the entire folder and open **Market Lens.exe**. The app interface is in Russian.
+
+**From source** · Use **Windows**, **Node.js 24** and **npm**. From the repository directory, run the following commands.
 
 ```powershell
 npm ci
 npm start
 ```
 
-The interface is in Russian. Choose **Локальные → Demo** to explore simulated candles without an exchange account.
+Choose **Локальные → Demo** to explore simulated candles without an exchange account.
 
-## Compare two Bitcoin markets
+## Chart examples
+
+### Mark a resistance zone
+
+Select the rectangle tool, click the first corner and extend the zone across the highs. Click again to finish.
+
+![Drawing a resistance zone on simulated Bitcoin candles](docs/media/mark-zone.gif)
+
+### Compare markets side by side
+
+![Split workspace with BTC demo candles and ETH perpetual candles from Binance](docs/media/split-view.png)
+
+*Left: BTCUSDT demo. Right: ETHUSDT on Binance Futures. Each chart has its own price scale and annotations.*
+
+### Compare two Bitcoin markets
 
 1. Open **BTCUSDT** on **Binance Futures**.
 2. Use the layout button next to **Рабочие пространства** to split the chart side by side.
@@ -71,3 +91,8 @@ Keep **Market Lens.exe** together with the other files in its packaged folder.
 - For a local file, select its intended symbol and interval and click **Import CSV**. The first six comma-separated columns must be timestamp, open, high, low, close, and volume. A matching header is optional. Timestamps can be Unix seconds, milliseconds, microseconds, ISO date-times with a UTC offset, or UTC dates. Use candle-open timestamps on UTC boundaries, including Mondays for weekly files. Coarser intervals can be derived when a finer CSV is available.
 
 Candles and drawings live in `market.sqlite` in Electron’s legacy Analogue user data folder under `%APPDATA%`. Demo, imports, and Binance each have their own drawings. Upgrading from 0.1 keeps existing drawings and uses a separate futures candle cache for BTC, ETH, and SOL. Binance access and permitted data use depend on where you connect and the applicable provider terms. The public REST feed requires no API key.
+
+
+## Roadmap
+
+Planned work includes a browser edition, touch controls for iPhone and direct links from a trading journal to a chart at a specific time.

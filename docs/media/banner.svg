@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="226" viewBox="0 0 1200 226" role="img" aria-label="Market Lens — Desktop charting for Windows">
+<defs><linearGradient id="bg"><stop stop-color="#0b1019"/><stop offset="1" stop-color="#142d34"/></linearGradient><pattern id="grid" width="58" height="40" patternUnits="userSpaceOnUse"><path d="M58 0H0V40" fill="none" stroke="#abdacc" opacity=".14"/></pattern></defs>
+<rect width="1200" height="226" rx="18" fill="url(#bg)"/>
+<rect x="610" width="580" height="226" fill="url(#grid)"/>
+<path transform="translate(40 43) scale(4)" d="M4 17.5 11 6l3 4.9M20 17.5h-9.3l4.2-7 5.1 7Z" stroke="#65e2be" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<g font-family="Segoe UI,Arial,sans-serif"><text x="146" y="113" font-weight="700" font-size="66" letter-spacing="-2" fill="white">Market Lens</text><text x="57" y="166" fill="#b9c9d6" font-size="25">Desktop charting for Windows</text></g>
+<g fill="#65e2be"><path stroke="#65e2be" stroke-width="2" d="M643 140V189"/><rect x="636" y="149" width="14" height="29" rx="2"/></g>
+<g fill="#ff967e"><path stroke="#ff967e" stroke-width="2" d="M672 140V175"/><rect x="665" y="149" width="14" height="15" rx="2"/></g>
+<g fill="#65e2be"><path stroke="#65e2be" stroke-width="2" d="M701 128V175"/><rect x="694" y="137" width="14" height="27" rx="2"/></g>
+<g fill="#65e2be"><path stroke="#65e2be" stroke-width="2" d="M730 114V148"/><rect x="723" y="123" width="14" height="14" rx="2"/></g>
+<g fill="#ff967e"><path stroke="#ff967e" stroke-width="2" d="M759 114V147"/><rect x="752" y="123" width="14" height="13" rx="2"/></g>
+<g fill="#ff967e"><path stroke="#ff967e" stroke-width="2" d="M788 127V166"/><rect x="781" y="136" width="14" height="19" rx="2"/></g>
+<g fill="#65e2be"><path stroke="#65e2be" stroke-width="2" d="M817 136V166"/><rect x="810" y="145" width="14" height="10" rx="2"/></g>
+<g fill="#65e2be"><path stroke="#65e2be" stroke-width="2" d="M846 107V156"/><rect x="839" y="116" width="14" height="29" rx="2"/></g>
+<g fill="#65e2be"><path stroke="#65e2be" stroke-width="2" d="M875 85V127"/><rect x="868" y="94" width="14" height="22" rx="2"/></g>
+<g fill="#ff967e"><path stroke="#ff967e" stroke-width="2" d="M904 85V119"/><rect x="897" y="94" width="14" height="14" rx="2"/></g>
+<g fill="#ff967e"><path stroke="#ff967e" stroke-width="2" d="M933 99V130"/><rect x="926" y="108" width="14" height="11" rx="2"/></g>
+<g fill="#65e2be"><path stroke="#65e2be" stroke-width="2" d="M962 88V130"/><rect x="955" y="97" width="14" height="22" rx="2"/></g>
+<g fill="#65e2be"><path stroke="#65e2be" stroke-width="2" d="M991 56V108"/><rect x="984" y="65" width="14" height="32" rx="2"/></g>
+<g fill="#ff967e"><path stroke="#ff967e" stroke-width="2" d="M1020 56V95"/><rect x="1013" y="65" width="14" height="19" rx="2"/></g>
+<g fill="#65e2be"><path stroke="#65e2be" stroke-width="2" d="M1049 63V95"/><rect x="1042" y="72" width="14" height="12" rx="2"/></g>
+<g fill="#65e2be"><path stroke="#65e2be" stroke-width="2" d="M1078 40V83"/><rect x="1071" y="49" width="14" height="23" rx="2"/></g>
+<g fill="#ff967e"><path stroke="#ff967e" stroke-width="2" d="M1107 40V71"/><rect x="1100" y="49" width="14" height="11" rx="2"/></g>
+<g fill="#65e2be"><path stroke="#65e2be" stroke-width="2" d="M1136 23V71"/><rect x="1129" y="32" width="14" height="28" rx="2"/></g>
+</svg>

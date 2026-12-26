@@ -27,3 +27,12 @@
 *.local.*
 *.secret.*
 *.private.*
+
+!/docs/
+/docs/*
+!/docs/media/
+/docs/media/*
+!/docs/media/banner.svg
+!/docs/media/price-action.png
+!/docs/media/split-view.png
+!/docs/media/mark-zone.gif
