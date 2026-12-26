@@ -5,9 +5,9 @@ import {drawingAxisPrice,noteTextLayout} from '../src/drawing-tools.ts';
 import {positionMark} from '../src/position.ts';
 
 test('drawing prices preserve localized digits when alternating charts',()=>{
-  for(const p of [2,0,8,2]){
-    const expected=(12345.1234).toLocaleString('ru-RU',{minimumFractionDigits:p,maximumFractionDigits:p});
-    assert.equal(drawingAxisPrice(12345.1234,p),expected);
+  for (const locale of ['en-US','ru-RU','en-US']) for(const p of [2,0,8,2]){
+    const expected=(12345.1234).toLocaleString(locale,{minimumFractionDigits:p,maximumFractionDigits:p});
+    assert.equal(drawingAxisPrice(12345.1234,p,locale),expected);
   }
 });
 

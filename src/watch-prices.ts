@@ -43,7 +43,7 @@ export function priceSocket(endpoint:string,connect=(url:string)=>new WebSocket(
     if(Date.now()<retryAt) return Promise.resolve(undefined);
     clearTimeout(idle);
     idle=setTimeout(()=>close(0),75000);
-    idle.unref();
+    idle.unref?.();
     return new Promise(resolve=>{
       const key=++id;
       const timer=setTimeout(()=>close(60000),3500);

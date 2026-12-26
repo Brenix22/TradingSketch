@@ -1,3 +1,4 @@
+import { localizedMarkup as uiMarkup } from './i18n.ts';
 import { actionIcon, type ActionIcon } from './chart-icons.mts';
 
 export type MenuAction = {
@@ -217,7 +218,7 @@ export function mountNameDialog(id: string) {
   dialog.id = id;
   dialog.className = 'context-name-dialog';
   dialog.setAttribute('aria-labelledby',id+'-title');
-  dialog.innerHTML = `<form><h2 id="${id}-title"></h2><label>Название<input maxlength="80" required autocomplete="off"></label><footer><button type="button">Отмена</button><button class="dialog-save" type="submit">Сохранить</button></footer></form>`;
+  dialog.innerHTML = uiMarkup(`<form><h2 id="${id}-title"></h2><label>Название<input maxlength="80" required autocomplete="off"></label><footer><button type="button">Отмена</button><button class="dialog-save" type="submit">Сохранить</button></footer></form>`);
   document.body.append(dialog);
   const input = dialog.querySelector('input')!;
   dialog.querySelector('button')!.onclick = () => dialog.close();

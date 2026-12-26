@@ -1,9 +1,10 @@
+import { translate as uiText } from './i18n.ts';
 import type {KLineData} from 'klinecharts' with { 'resolution-mode': 'import' };
 import {bucketStart,fitsInside,isInterval,shiftBucket,type Interval} from './model.ts';
 
-export const prices={close:'Цена закрытия',open:'Цена открытия',high:'Максимум',low:'Минимум',hl2:'HL2',hlc3:'HLC3',ohlc4:'OHLC4',hlcc4:'HLCC4'};
-export const smoothing={none:'Нет',SMA:'Простая (SMA)',BB:'SMA + полосы Боллинджера',EMA:'Экспоненциальная (EMA)',RMA:'Сглаженная (RMA)',WMA:'Взвешенная (WMA)',VWMA:'По объёму (VWMA)'};
-export const strokes={solid:'Сплошная',dash:'Штриховая',dot:'Пунктирная'};
+export const prices={close:uiText('Цена закрытия'),open:uiText('Цена открытия'),high:uiText('Максимум'),low:uiText('Минимум'),hl2:'HL2',hlc3:'HLC3',ohlc4:'OHLC4',hlcc4:'HLCC4'};
+export const smoothing={none:uiText('Нет'),SMA:uiText('Простая (SMA)'),BB:uiText('SMA + полосы Боллинджера'),EMA:uiText('Экспоненциальная (EMA)'),RMA:uiText('Сглаженная (RMA)'),WMA:uiText('Взвешенная (WMA)'),VWMA:uiText('По объёму (VWMA)')};
+export const strokes={solid:uiText('Сплошная'),dash:uiText('Штриховая'),dot:uiText('Пунктирная')};
 export const defaultColors=['#fdd835','#787b86','#787b8680','#787b86','#7e57c21a','#4caf50e6','#4caf5000','#f2364500','#f23645e6','#26a69a','#26a69a14'];
 export type RsiOptions={
   source:keyof typeof prices;ma:keyof typeof smoothing;period:number;deviation:number;

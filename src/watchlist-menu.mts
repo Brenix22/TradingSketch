@@ -1,16 +1,18 @@
+import { SOURCE_LABELS } from './localized-market.mts';
+import { translate as uiText, localizedMarkup as uiMarkup, phrase as uiPhrase } from './i18n.ts';
 import { mountContextMenu, isContextKey, type MenuAction } from './context-menu.mts';
 import { instrumentLabel } from './chart-controls.mts';
-import { PRIMARY_SPOT_SYMBOLS, SOURCE_LABELS, SPOT_SOURCES, instrumentParts, type Instrument } from './model.ts';
+import { PRIMARY_SPOT_SYMBOLS, SPOT_SOURCES, instrumentParts, type Instrument } from './model.ts';
 import type { ListState, WatchCatalog } from './watchlists.mts';
 
 export function mountWatchlistMenu(read: () => ListState, save: (state: ListState) => void, catalog: WatchCatalog, defaults: Instrument[]) {
   const panel = document.getElementById('watchlist-panel')!;
   const trigger = document.getElementById('watchlist-more')!;
-  const menu = mountContextMenu('watchlist-menu','Действия со списком котировок');
+  const menu = mountContextMenu('watchlist-menu',uiText('Действия со списком котировок'));
   const dialog = document.createElement('dialog');
   dialog.id = 'watchlist-action';
   dialog.setAttribute('aria-labelledby', 'watchlist-action-title');
-  dialog.innerHTML = '<form><h2 id="watchlist-action-title"></h2><div class="watch-fields"></div><div class="dialog-actions"><button type="button">Отмена</button><button class="dialog-save" type="submit">Сохранить</button></div></form>';
+  dialog.innerHTML = uiMarkup('<form><h2 id="watchlist-action-title"></h2><div class="watch-fields"></div><div class="dialog-actions"><button type="button">Отмена</button><button class="dialog-save" type="submit">Сохранить</button></div></form>');
   document.body.append(dialog);
   const fields = dialog.querySelector<HTMLElement>('.watch-fields')!;
   const form = dialog.querySelector('form')!;
@@ -42,9 +44,9 @@ export function mountWatchlistMenu(read: () => ListState, save: (state: ListStat
     input.required = true;
     input.maxLength = 80;
     input.pattern = '.*\\S.*';
-    input.setAttribute('aria-label', 'Название раздела');
-    input.placeholder = 'Название раздела';
-    edit(target ? 'Переименовать раздел' : 'Новый раздел', target ? 'Сохранить' : 'Создать', () => {
+    input.setAttribute('aria-label', uiText('Название раздела'));
+    input.placeholder = uiText('Название раздела');
+    edit(target ? uiText('Переименовать раздел') : uiText('Новый раздел'), target ? uiText('Сохранить') : uiText('Создать'), () => {
       if (target) target.name = input.value.trim();
       else state.sections.push({ id: crypto.randomUUID(), name: input.value.trim(), symbols: [] });
       save(state);
@@ -56,15 +58,15 @@ export function mountWatchlistMenu(read: () => ListState, save: (state: ListStat
     const state = structuredClone(read());
     let target = state.sections.find(group => group.id === id) ?? state.sections[0];
     if (!target) {
-      target = { id: crypto.randomUUID(), name: 'Мой список', symbols: [] };
+      target = { id: crypto.randomUUID(), name: uiText('Мой список'), symbols: [] };
       state.sections.push(target);
     }
-    edit('Добавить инструмент', '');
+    edit(uiText('Добавить инструмент'), '');
     const generation = ++pickerGeneration;
     const input = document.createElement('input');
-    input.type = 'search'; input.placeholder = 'Тикер или название'; input.setAttribute('aria-label', input.placeholder);
+    input.type = 'search'; input.placeholder = uiText('Тикер или название'); input.setAttribute('aria-label', input.placeholder);
     const status = document.createElement('p');
-    status.setAttribute('role', 'status'); status.textContent = 'Загрузка каталогов бирж…';
+    status.setAttribute('role', 'status'); status.textContent = uiText('Загрузка каталогов бирж…');
     const list = document.createElement('div'); list.className = 'watch-candidates';
     fields.append(input, status, list); input.focus();
     const primarySpot = SPOT_SOURCES.flatMap(feed => PRIMARY_SPOT_SYMBOLS.map((symbol): Instrument => `${feed}:${symbol}`));
@@ -89,7 +91,7 @@ export function mountWatchlistMenu(read: () => ListState, save: (state: ListStat
         button.disabled = previous === target && present;
         const label = document.createElement('strong'); label.textContent = symbol;
         const detail = document.createElement('small');
-        const action = button.disabled ? 'Уже в разделе' : present && previous ? 'Перенести из «' + previous.name + '»' : instrumentLabel(symbol);
+        const action = button.disabled ? uiText('Уже в разделе') : present && previous ? uiText('Перенести из «') + previous.name + '»' : instrumentLabel(symbol);
         detail.textContent = `${SOURCE_LABELS[feed]} · ${action}`;
         button.append(label, detail);
         button.onclick = () => {
@@ -103,7 +105,7 @@ export function mountWatchlistMenu(read: () => ListState, save: (state: ListStat
         };
         list.append(button);
       }
-      if (!matches.length) list.textContent = 'Инструменты не найдены';
+      if (!matches.length) list.textContent = uiText('Инструменты не найдены');
       if (focusedInstrument) {
         const replacement = [...list.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
           .find(button => button.dataset.instrument === focusedInstrument);
@@ -119,10 +121,10 @@ export function mountWatchlistMenu(read: () => ListState, save: (state: ListStat
     void catalog.searchCatalog().then(values => {
       if (!dialog.open || generation !== pickerGeneration) return;
       candidates = [...new Set([...local, ...values])];
-      status.textContent = 'Раздел: ' + target.name;
+      status.textContent = uiText('Раздел: ') + target.name;
       filter();
     }).catch(() => {
-      if (dialog.open && generation === pickerGeneration) status.textContent = 'Каталоги бирж недоступны. Можно выбрать известный инструмент.';
+      if (dialog.open && generation === pickerGeneration) status.textContent = uiText('Каталоги бирж недоступны. Можно выбрать известный инструмент.');
     });
   }
 
@@ -137,31 +139,31 @@ export function mountWatchlistMenu(read: () => ListState, save: (state: ListStat
       items.push({label,icon,run,separator});
     }
     if (group) {
-      item('Переименовать', 'edit', () => sectionName(group.id));
-      item('Удалить раздел', 'trash', () => {
-        edit('Удалить раздел «' + group.name + '»?', 'Удалить', () => {
+      item(uiText('Переименовать'), 'edit', () => sectionName(group.id));
+      item(uiText('Удалить раздел'), 'trash', () => {
+        edit(uiText('Удалить раздел «') + group.name + '»?', uiText('Удалить'), () => {
           state.sections = state.sections.filter(section => section !== group);
           state.visible = state.visible.filter(value => !group.symbols.includes(value));
           save(state);
         });
-        fields.textContent = 'Инструменты раздела будут убраны из списка. Графики и рисунки сохранятся.';
+        fields.textContent = uiText('Инструменты раздела будут убраны из списка. Графики и рисунки сохранятся.');
       });
     }
-    item('Добавить инструмент', 'plus', () => pick(group?.id), Boolean(group));
-    item('Новый раздел', 'folderAdd', () => sectionName());
+    item(uiText('Добавить инструмент'), 'plus', () => pick(group?.id), Boolean(group));
+    item(uiText('Новый раздел'), 'folderAdd', () => sectionName());
     if (row && group && instrument) {
-      item('Убрать из списка', 'minus', () => { state.visible = state.visible.filter(value => value !== instrument); save(state); trigger.focus(); }, true);
-      if (state.sections.length > 1) item('Переместить в раздел…', 'moveRight', () => {
-        const select = document.createElement('select'); select.setAttribute('aria-label', 'Раздел назначения');
+      item(uiText('Убрать из списка'), 'minus', () => { state.visible = state.visible.filter(value => value !== instrument); save(state); trigger.focus(); }, true);
+      if (state.sections.length > 1) item(uiText('Переместить в раздел…'), 'moveRight', () => {
+        const select = document.createElement('select'); select.setAttribute('aria-label', uiText('Раздел назначения'));
         for (const section of state.sections.filter(section => section !== group)) select.add(new Option(section.name, section.id));
         const [feed, symbol] = instrumentParts(instrument);
-        edit(`Переместить ${symbol} · ${SOURCE_LABELS[feed]}`, 'Переместить', () => {
+        edit(uiPhrase`Переместить ${symbol} · ${SOURCE_LABELS[feed]}`, uiText('Переместить'), () => {
           group.symbols = group.symbols.filter(value => value !== instrument);
           state.sections.find(section => section.id === select.value)!.symbols.push(instrument); save(state);
         });
         fields.append(select); select.focus();
       });
-      item(row.dataset.flagged === 'true' ? 'Снять метку' : 'Поставить метку', 'flag', () => { row.dispatchEvent(new Event('watchlist:flag')); row.focus(); });
+      item(row.dataset.flagged === 'true' ? uiText('Снять метку') : uiText('Поставить метку'), 'flag', () => { row.dispatchEvent(new Event('watchlist:flag')); row.focus(); });
     }
     menu.open(anchor,x,y,items);
   }

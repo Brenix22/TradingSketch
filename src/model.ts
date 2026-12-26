@@ -1,3 +1,5 @@
+import { addedDrawings, addedDrawingIds } from './drawing-catalog.ts';
+
 function range<U extends 'm'|'h'|'d'|'w'|'M'>(unit:U, count:number) {
   return Array.from({length:count},(_,i)=>(i+1)+unit as `${number}${U}`);
 }
@@ -123,17 +125,22 @@ export function contractInfo(symbol: SymbolName): ContractInfo | undefined { ret
 
 export const TOOLS = [
   'fibRetracement', 'fibExtension', 'horizontalRay', 'level', 'parallelChannel', 'zone',
-  'verticalLine', 'crossLine', 'fibChannel', 'path', 'marker', 'arrow', 'trend', 'longPosition', 'shortPosition', 'note'
+  'verticalLine', 'crossLine', 'fibChannel', 'path', 'marker', 'arrow', 'trend', 'longPosition', 'shortPosition', 'note',
+  ...addedDrawingIds
 ] as const;
 export type DrawingKind = typeof TOOLS[number];
 export type PositionKind = Extract<DrawingKind, 'longPosition' | 'shortPosition'>;
-export const DRAWING_ANCHORS: Record<DrawingKind, number> = {
+export const DRAWING_ANCHORS = {
   fibRetracement: 2, fibExtension: 3, horizontalRay: 1, level: 1, parallelChannel: 3,
   zone: 2, verticalLine: 1, crossLine: 1, fibChannel: 3, path: 24, marker: 4096, arrow: 2, trend: 2,
-  longPosition: 4, shortPosition: 4, note: 1
-};
+  longPosition: 4, shortPosition: 4, note: 1,
+  ...Object.fromEntries(addedDrawingIds.map(kind => [kind, addedDrawings[kind][0]]))
+} as Record<DrawingKind, number>;
+export const isFreehand = (kind: DrawingKind | 'pointer'): kind is 'marker' | 'brush' | 'highlighter' =>
+  kind === 'marker' || kind === 'brush' || kind === 'highlighter';
+export const isMultiPointDrawing = (kind: DrawingKind | 'pointer') => kind === 'path' || kind === 'polyline';
 export const minimumDrawingAnchors = (kind: DrawingKind): number =>
-  kind === 'path' || kind === 'marker' ? 2 : DRAWING_ANCHORS[kind];
+  isMultiPointDrawing(kind) || isFreehand(kind) ? 2 : DRAWING_ANCHORS[kind];
 export type Anchor = { timestamp: number; value: number };
 export type PositionSettings = {
   accountBalance: number;
@@ -192,6 +199,7 @@ export type Drawing = {
   layer?: number;
   hidden?: boolean;
   position?: PositionSettings;
+  attachment?: string;
 };
 /** One atomic change to the drawings of a single instrument. IDs must be unique across both lists. */
 export type DrawingBatch = { upserts: Drawing[]; removals: string[] };
@@ -230,7 +238,7 @@ export function dailyCandleQuote(symbol: SymbolName, candle?: Pick<Bar, 'timesta
   if (Number.isFinite(percent)) return { symbol, timestamp: candle.timestamp, price: candle.close, change, percent };
 }
 
-export interface MarketApi {
+export interface MarketDataApi {
   cancelLoads(slot:number): Promise<void>;
   bars(request: PageRequest, slot?:number): Promise<Page>;
   refresh(request: Series, slot?:number): Promise<Bar[]>;
@@ -241,14 +249,25 @@ export interface MarketApi {
   spotCatalog(source: SpotSource): Promise<SpotMarket[]>;
   quotes(symbols?: SymbolName[], source?: Source): Promise<Quote[]>;
   backfill(request: Series): Promise<Backfill>;
+}
+
+export interface CsvApi {
   importCsv(request: Series): Promise<{ count: number; intervals: Interval[] } | null>;
+}
+
+export interface DrawingStoreApi {
   drawings(instrument: Instrument): Promise<Drawing[]>;
+  drawingInstruments?(): Promise<Instrument[]>;
   saveDrawing(instrument: Instrument, drawing: Drawing): Promise<void>;
   removeDrawing(instrument: Instrument, id: string): Promise<void>;
   applyDrawings(instrument: Instrument, batch: DrawingBatch): Promise<void>;
 }
 
-export interface DrawingCloseApi {
+export interface MarketApi extends MarketDataApi, CsvApi, DrawingStoreApi {}
+
+export type DrawingCloseApi = { protectWrite(): () => void } | DesktopDrawingCloseApi;
+
+export interface DesktopDrawingCloseApi {
   watch(onClose: () => void): Promise<void>;
   respond(allowClose: boolean): Promise<void>;
 }

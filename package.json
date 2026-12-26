@@ -1,12 +1,14 @@
 {
   "name": "market-lens",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "productName": "Market Lens",
   "private": true,
   "description": "A local Windows market charting and research workspace.",
   "main": "dist/main.js",
   "scripts": {
-    "build": "tsc -p tsconfig.json && esbuild src/renderer.mts --bundle --minify --platform=browser --target=chrome150 --outfile=dist/ui.js",
+    "build": "tsc -p tsconfig.json && esbuild src/desktop.mts --bundle --minify --platform=browser --target=chrome150 --outfile=dist/ui.js",
+    "build:core": "esbuild src/browser-worker.mts src/browser-market.ts src/renderer.mts --bundle --platform=browser --format=esm --target=es2022 --outdir=dist/browser",
+    "build:sync": "tsc --noEmit --target es2022 --module node16 --strict --skipLibCheck --allowImportingTsExtensions cloud/sync-worker.ts && esbuild cloud/sync-worker.ts --bundle --platform=browser --format=esm --target=es2022 --outfile=dist/cloud/sync-worker.mjs",
     "start": "npm run build && electron .",
     "test": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-test-coverage --test test/*.test.ts",
     "package": "npm run build && electron-packager . \"Market Lens\" --platform=win32 --out=release/v%npm_package_version% --overwrite --asar --icon=ui/icon.ico --ignore=^/reports --ignore=^/market-lens --ignore=^/src --ignore=^/test --ignore=^/docs --ignore=^/release --ignore=^/tsconfig --ignore=^/scripts --ignore=^/[.]smoke"

@@ -1,3 +1,4 @@
+import { translate as uiText } from './i18n.ts';
 import type { AlertInput, AlertAPI } from './alerts.ts';
 
 export function alertAudio(api:AlertAPI,warn:(s:string)=>void) {
@@ -5,11 +6,11 @@ export function alertAudio(api:AlertAPI,warn:(s:string)=>void) {
   const audio=()=>context??=new AudioContext();
   async function decode(data:Uint8Array) {
     const buffer=await audio().decodeAudioData(new Uint8Array(data).buffer);
-    if (!buffer.duration || buffer.duration>30) throw Error('Выберите звук длительностью до 30 секунд.');
+    if (!buffer.duration || buffer.duration>30) throw Error(uiText('Выберите звук длительностью до 30 секунд.'));
     return buffer;
   }
   async function importFile(file:File) {
-    if (file.size>5242880) throw Error('Максимальный размер файла — 5 МБ.');
+    if (file.size>5242880) throw Error(uiText('Максимальный размер файла — 5 МБ.'));
     const bytes=new Uint8Array(await file.arrayBuffer());
     const buffer=await decode(bytes);
     const snapshot=await api.run({op:'import',name:file.name,bytes});
@@ -27,7 +28,7 @@ export function alertAudio(api:AlertAPI,warn:(s:string)=>void) {
           const bytes=await api.audio();
           if (!bytes) throw Error();
           sample=await decode(bytes);
-        } catch { warn('Свой звук недоступен. Использован «Звон».'); }
+        } catch { warn(uiText('Свой звук недоступен. Использован «Звон».')); }
       }
       const gain=ctx.createGain();
       gain.gain.value=volume/100;
@@ -54,7 +55,7 @@ export function alertAudio(api:AlertAPI,warn:(s:string)=>void) {
           tone.stop(when+0.56);
         });
       }
-    } catch { warn('Не удалось воспроизвести звук. Проверьте устройство вывода.'); }
+    } catch { warn(uiText('Не удалось воспроизвести звук. Проверьте устройство вывода.')); }
   }
   return {play,importFile};
 }

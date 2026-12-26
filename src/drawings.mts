@@ -1,12 +1,28 @@
 import { registerOverlay, utils, type Chart, type KLineData, type OverlayCreate, type OverlayEvent, type OverlayFigure } from 'klinecharts';
 import { drawingAxisPrice, drawingFigures, positionBadgeColor, zoneGrips, zoneHandles, type PositionFigureOptions } from './drawing-tools.ts';
 import { drawingHitTargets } from './drawing-hits.mts';
-import { markerStyle, noteStyle, visibleOnInterval } from './drawing-settings.ts';
+import { attachmentFigure } from './chart-attachments.mts';
+import { isAttachmentDrawing,publicationUrl,validAttachment } from './drawing-attachment.ts';
+import { appLocale } from './i18n.ts';
+import { isAddedDrawing } from './drawing-catalog.ts';
+import { drawingUsesSeries, type DrawingSeries } from './drawing-geometry.ts';
+
+export function drawingSeries(chart: Chart): DrawingSeries {
+  return {
+    bars:chart.getDataList(),
+    pixel: point => {
+      const pixel = chart.convertToPixel(point,{paneId:'candle_pane'});
+      return !Array.isArray(pixel) && Number.isFinite(pixel.x) && Number.isFinite(pixel.y)
+        ? {x:pixel.x!,y:pixel.y!} : undefined;
+    }
+  };
+}
+import { freehandStyle, noteStyle, visibleOnInterval } from './drawing-settings.ts';
 import { keepWicksVisible } from './zone-wicks.mts';
 import { CHART_FONT } from './appearance.mts';
 import {
-  DEFAULT_DRAWING_STYLE, DRAWING_ANCHORS, DURATIONS, TOOLS, minimumDrawingAnchors, type Anchor, type Drawing, type DrawingKind,
-  type DrawingStyle, type Instrument, type Interval, type MarketApi, type PositionSettings
+  DEFAULT_DRAWING_STYLE, DRAWING_ANCHORS, DURATIONS, TOOLS, minimumDrawingAnchors, isFreehand, isMultiPointDrawing, type Anchor, type Drawing, type DrawingKind,
+  type DrawingStyle, type Instrument, type Interval, type DrawingStoreApi, type PositionSettings
 } from './model.ts';
 import { DEFAULT_POSITION_SETTINGS, DEFAULT_POSITION_STYLE, isPositionKind, normalizePositionAnchors, positionMark, positionSpec,
   type PositionKind, type PositionMark } from './position.ts';
@@ -22,7 +38,7 @@ function formatTimeLabel(timestamp: number, chart: Chart): string {
   const key = zone + '|' + intraday;
   let formatter = timeLabels.get(key);
   if (!formatter) {
-    formatter = new Intl.DateTimeFormat('ru-RU', { timeZone:zone, weekday:'short', day:'2-digit',
+    formatter = new Intl.DateTimeFormat(appLocale, { timeZone:zone, weekday:'short', day:'2-digit',
       month:'short', year:'2-digit', ...(intraday ? { hour:'2-digit', minute:'2-digit' } : {}) });
     timeLabels.set(key,formatter);
   }
@@ -32,6 +48,18 @@ function formatTimeLabel(timestamp: number, chart: Chart): string {
 const drawingGroup = 'analogue-drawings';
 const overlayName = (kind: DrawingKind) => `analogue-${kind}`;
 const positionEntryOverlay = 'analogue-position-touch-entry';
+const stepPreviewOverlay = 'analogue-step-touch-preview';
+registerOverlay<{kind:DrawingKind;style?:DrawingStyle}>({
+  name:stepPreviewOverlay,totalStep:2,
+  needDefaultPointFigure:false,needDefaultXAxisFigure:false,needDefaultYAxisFigure:false,
+  createPointFigures:({overlay,coordinates,bounding})=>{
+    const item = overlay.extendData;
+    const preview = item ? drawingFigures(item.kind,coordinates,bounding,'',undefined,item.style) : [];
+    return [...preview,...coordinates.map(({x,y}):OverlayFigure=>({
+      type:'circle',attrs:{x,y,r:4},styles:{color:'#ffffff',borderColor:selectionBlue,borderSize:1.5,style:'stroke_fill'}
+    }))].map(figure=>({...figure,ignoreEvent:true}));
+  }
+});
 registerOverlay({
   name: positionEntryOverlay, totalStep: 2,
   needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
@@ -40,7 +68,7 @@ registerOverlay({
     styles: { style: 'stroke_fill', color: '#ffffff', borderColor: selectionBlue, borderSize: 1.5 }
   }))
 });
-type OverlayData = { text: string; selected: boolean; hovered: boolean; style: DrawingStyle; editing?: boolean; markerDuration?: number;
+type OverlayData = { text: string; selected: boolean; hovered: boolean; style: DrawingStyle; editing?: boolean; markerDuration?: number; attachment?:string;
   position?: { settings: PositionSettings; spec: ReturnType<typeof positionSpec> } };
 type DrawingEdit = Partial<Pick<Drawing, 'kind' | 'name' | 'text' | 'anchors' | 'locked' | 'hidden' | 'position' | 'crossingAlert'>> & { style?: Partial<DrawingStyle> };
 type LayerMove = 'front' | 'back' | 'forward' | 'backward';
@@ -49,7 +77,7 @@ type HistoryEntry = { id: string; before?: Drawing; after?: Drawing; styleChange
 type ReplayGroup = (direction: HistoryDirection) => void;
 type HistoryStep = { entries: HistoryEntry[]; order: number; replayGroup?: ReplayGroup };
 type DrawingHistory = Record<HistoryDirection, HistoryStep[]>;
-type DrawingStore = Pick<MarketApi, 'drawings' | 'saveDrawing' | 'applyDrawings'>;
+type DrawingStore = Pick<DrawingStoreApi, 'drawings' | 'saveDrawing' | 'applyDrawings'>;
 type DrawingOptions = {
   interval?: () => Interval;
   defaults?: (kind: DrawingKind) => Pick<Drawing, 'style' | 'position'>;
@@ -118,9 +146,9 @@ function markerPixelsForSingleCandle(chart: Chart, overlay: OverlayEvent<Overlay
 for (const kind of TOOLS) {
   registerOverlay<OverlayData>({
     name: overlayName(kind),
-    totalStep: kind === 'marker' ? 2 : isPositionKind(kind) ? 3 : DRAWING_ANCHORS[kind] + 1,
-    drawingMode: kind === 'marker' ? 'continuous' : 'step',
-    needDefaultPointFigure: kind !== 'zone' && kind !== 'note' && kind !== 'marker',
+    totalStep: isFreehand(kind) ? 2 : isPositionKind(kind) ? 3 : DRAWING_ANCHORS[kind] + 1,
+    drawingMode: isFreehand(kind) ? 'continuous' : 'step',
+    needDefaultPointFigure: kind !== 'zone' && kind !== 'note' && !isFreehand(kind),
     needDefaultXAxisFigure: false,
     createXAxisFigures({ overlay, coordinates, bounding, chart }) {
       if (!overlay.extendData?.selected || chart.getSize('candle_pane','main')?.height === 0) return [];
@@ -136,7 +164,7 @@ for (const kind of TOOLS) {
         type:'rect', attrs:{x:left,y:0,width:right-left,height:bounding.height},
         styles:{style:'fill',color:selectionBlue+'40'},ignoreEvent:true
       }] : [];
-      const labelXs = kind === 'marker' ? [...new Set([Math.min(...xs), Math.max(...xs)])] : xs;
+      const labelXs = isFreehand(kind) ? [...new Set([Math.min(...xs), Math.max(...xs)])] : xs;
       const labels = labelXs.filter(x=>x>=0 && x<=bounding.width).map(x => {
         const text = formatTimeLabel(anchors.get(x)!,chart);
         const halfWidth = text.length * 3.25 + 5;
@@ -207,6 +235,7 @@ for (const kind of TOOLS) {
           }
         }
       }
+      const added = isAddedDrawing(kind);
       const figures: OverlayFigure[] = kind === 'note' ?
         drawingFigures(kind, coordinates, bounding, data?.style.labels === false ? '' : data?.text,
           undefined, data?.style, data?.editing, data?.selected)
@@ -214,19 +243,24 @@ for (const kind of TOOLS) {
         ? [{ type: 'line', attrs: { coordinates: [coordinates[0], { x: coordinates[1].x, y: coordinates[0].y }] } }]
         : filterOverlappingLabels(chart, overlay.id,
           drawingFigures(kind, coordinates, bounding, data?.style.labels === false ? '' : data?.text,
-            position, data?.style, data?.editing), isPositionKind(kind), data?.style);
+            position, data?.style, data?.editing, data?.selected, added ? readAnchors(chart,overlay.points) : undefined,
+            added && drawingUsesSeries(kind) ? drawingSeries(chart) : undefined), isPositionKind(kind), data?.style);
       const zoneDraft = kind === 'zone' && overlay.currentStep > 0;
       if (kind !== 'note' && (data?.selected || data?.hovered || zoneDraft) && !overlay.lock) {
         if (kind === 'zone' && coordinates.length === 2) {
           const handles = zoneHandles(coordinates[0], coordinates[1]);
           figures.push(...(zoneDraft ? handles.map(handle => ({ ...handle, ignoreEvent: true })) : handles));
         }
-        else figures.push(...(kind === 'marker' && coordinates.length > 1 ? [coordinates[0], coordinates.at(-1)!] : coordinates).map(({ x, y }) => ({
+        else figures.push(...(isFreehand(kind) && coordinates.length > 1 ? [coordinates[0], coordinates.at(-1)!] : coordinates).map(({ x, y }) => ({
           type: 'circle', attrs: { x, y, r: 3 }, ignoreEvent: true,
           styles: { style: 'stroke_fill', color: '#ffffff', borderColor: selectionBlue, borderSize: 1.25 }
         })));
       }
       const targets = data ? drawingHitTargets(chart, overlay.id, figures, data.style, data.selected) : figures;
+      if (kind==='chartImage' && data?.attachment && coordinates[0] && coordinates[1]) {
+        const image = attachmentFigure(chart,data.attachment,coordinates[0],coordinates[1]);
+        if (image) targets.unshift(image);
+      }
       return kind === 'zone' ? keepWicksVisible(chart, bounding, overlay.styles, targets) : targets;
     }
   });
@@ -252,7 +286,8 @@ export class ChartDrawings {
   private hoveredId?: string;
   private pending?: Drawing;
   private touchPosition?: { id: string; entry?: Anchor };
-  private markerArmed = false;
+  private touchStep?: { id: string; points: Anchor[] };
+  private markerArmed: 'marker' | 'brush' | 'highlighter' | undefined;
   private placementDraft?: Drawing;
   private instrument?: Instrument;
   private saved = new Map<string, Drawing>();
@@ -395,30 +430,87 @@ export class ChartDrawings {
     });
   }
 
-  draw(kind: DrawingKind): void {
+  draw(kind: DrawingKind, attachment?: string): void {
     if (!this.instrument || this.drawingsHidden || this.chart.getDataList().length === 0) return;
+    if (!validAttachment(kind,attachment)) return;
     this.cancel();
     this.pick(undefined);
     this.setTool(kind);
-    if (kind === 'marker') {
-      this.markerArmed = true;
+    if (isFreehand(kind)) {
+      this.markerArmed = kind;
       return;
     }
-    this.startDraft(kind);
+    this.startDraft(kind,attachment);
   }
 
   startMarkerStroke(): void {
-    if (this.markerArmed && !this.pending) this.startDraft('marker');
+    if (this.markerArmed && !this.pending) this.startDraft(this.markerArmed);
   }
 
-  private startDraft(kind: DrawingKind): void {
+  cancelFreehandStroke(): void {
+    const draft = this.pending;
+    if (!draft || !isFreehand(draft.kind)) return;
+    this.chart.removeOverlay({id:draft.id});
+    this.pending = undefined;
+  }
+
+  private startDraft(kind: DrawingKind,attachment?:string): void {
     const id = crypto.randomUUID();
-    const drawing = this.newDrawing(id, kind, []);
+    const drawing = {...this.newDrawing(id,kind,[]),attachment};
+    if (kind === 'chartPublication' && attachment) drawing.text = publicationUrl(attachment)?.hostname ?? '';
     this.pending = drawing;
     if (this.chart.createOverlay(this.overlay(drawing)) === null) this.cancel();
   }
 
-  get touchPositionId(): string | undefined { return this.touchPosition?.id; }
+  get touchPlacementId(): string | undefined { return this.touchPosition?.id ?? this.touchStep?.id; }
+
+  beginStepTouch(): string | undefined {
+    const draft = this.pending;
+    if (!draft || isPositionKind(draft.kind) || isFreehand(draft.kind)) return;
+    if (!this.touchStep) {
+      const overlay = this.chart.getOverlays({id:draft.id})[0];
+      const points = overlay ? readAnchors(this.chart,overlay.points.slice(0,Math.max(0,overlay.currentStep-1))) : [];
+      this.chart.removeOverlay({id:draft.id});
+      this.touchStep = {id:draft.id,points};
+      this.showTouchStep(draft,points);
+    }
+    return draft.id;
+  }
+
+  private showTouchStep(draft:Drawing,points:Anchor[]) {
+    this.chart.removeOverlay({id:draft.id});
+    if (points.length) this.chart.createOverlay({id:draft.id,name:stepPreviewOverlay,paneId,lock:true,points,
+      styles:this.overlayStyles(draft),extendData:{kind:draft.kind,style:draft.style}});
+  }
+
+  private completeTouchStep(draft:Drawing,points:Anchor[]) {
+    this.touchStep = undefined;
+    this.chart.removeOverlay({id:draft.id});
+    // The inline note editor needs its own overlay before saving the text.
+    const note = draft.kind === 'note' && points.length === 1;
+    if (note) this.chart.createOverlay(this.overlay({...draft,anchors:points}));
+    void this.saveAnchors(draft,points,true,!note).catch(error=>this.report((error as Error).message));
+  }
+
+  placeStepTap(id:string,pageX:number,pageY:number) {
+    const draft=this.pending, step=this.touchStep;
+    if (draft?.id !== id || step?.id !== id) return;
+    const anchor = this.touchAnchor(pageX,pageY);
+    if (!anchor) return;
+    step.points.push(anchor);
+    if (step.points.length >= DRAWING_ANCHORS[draft.kind]) this.completeTouchStep(draft,step.points);
+    else this.showTouchStep(draft,step.points);
+  }
+
+  private touchAnchor(pageX:number,pageY:number) {
+    const offset = pricePlotOffset(this.chart,{pageX,pageY});
+    if (!offset) return;
+    const points = this.chart.convertFromPixel([offset],{paneId});
+    const point = Array.isArray(points) ? points[0] : undefined;
+    if (!point) return;
+    const [anchor] = readAnchors(this.chart,[{...point,value:snapAnchorPrice(this.chart,point,this.magnetMode)}]);
+    if (anchor && Number.isFinite(anchor.value)) return anchor;
+  }
 
   beginPositionTouch(): string | undefined {
     const draft = this.pending;
@@ -449,12 +541,7 @@ export class ChartDrawings {
     const draft = this.pending;
     const touch = this.touchPosition;
     if (draft?.id !== id || touch?.id !== id || !isPositionKind(draft.kind)) return false;
-    const offset = pricePlotOffset(this.chart, { pageX, pageY });
-    if (!offset) return false;
-    const points = this.chart.convertFromPixel([offset], { paneId });
-    const point = Array.isArray(points) ? points[0] : undefined;
-    if (!point) return false;
-    const [anchor] = readAnchors(this.chart, [{ ...point, value: snapAnchorPrice(this.chart, point, this.magnetMode) }]);
+    const anchor = this.touchAnchor(pageX,pageY);
     if (!anchor || !Number.isFinite(anchor.value) || anchor.value <= 0) return false;
     if (!touch.entry) {
       touch.entry = anchor;
@@ -468,7 +555,7 @@ export class ChartDrawings {
   }
 
   beginExactPlacement(kind: DrawingKind): Drawing | undefined {
-    if (!this.ready || this.drawingsHidden || kind === 'marker') return;
+    if (!this.ready || this.drawingsHidden || isFreehand(kind) || isAttachmentDrawing(kind)) return;
     const bars = this.chart.getDataList();
     if (!bars.length) return;
     const { from, to } = this.chart.getVisibleRange();
@@ -478,14 +565,18 @@ export class ChartDrawings {
     const end = bars[final];
     const span = (bars.at(-1)!.timestamp - (bars.at(-2)?.timestamp ?? bars.at(-1)!.timestamp)) || 300_000;
     const endTime = Math.max(end.timestamp, start.timestamp + (first === final ? span : 0));
-    const count = kind === 'path' ? 2 : DRAWING_ANCHORS[kind];
+    const count = minimumDrawingAnchors(kind);
     const rise = Math.max(start.high - start.low, Math.abs(start.close) * .01, .000001);
     const anchors = isPositionKind(kind) ? this.positionPlacement(kind, [
       { timestamp: start.timestamp, value: start.close }, { timestamp: endTime, value: start.close }
     ]) : [{ timestamp: count === 1 ? end.timestamp : start.timestamp, value: count === 1 ? end.close : start.close }];
     if (!isPositionKind(kind) && count > 1) {
       anchors.push({ timestamp: endTime, value: end.close !== start.close ? end.close : start.close + rise });
-      if (count > 2) anchors.push({ timestamp: start.timestamp, value: start.close - rise });
+      if (count > 2) anchors.push({timestamp:start.timestamp,value:start.close-rise});
+      for (let index=3; index<count; index++) {
+        anchors.push({timestamp:start.timestamp+Math.round((endTime-start.timestamp)*(index-1)/(count-1)),
+          value:start.close + (index%2 ? rise : -rise)});
+      }
     }
     this.cancel();
     const draft = this.newDrawing(crypto.randomUUID(), kind, anchors);
@@ -537,8 +628,9 @@ export class ChartDrawings {
     this.options.cancelNote?.();
     if (this.pending) this.chart.removeOverlay({ id: this.pending.id });
     this.pending = undefined;
+    this.touchStep = undefined;
     this.endPositionTouch();
-    this.markerArmed = false;
+    this.markerArmed = undefined;
     if (this.placementDraft) this.clearPreview(this.placementDraft.id);
     this.setTool('pointer');
   }
@@ -546,12 +638,16 @@ export class ChartDrawings {
   finishDrawing(): boolean {
     const drawing = this.pending;
     if (this.markerArmed) {
-      this.markerArmed = false;
-      if (drawing?.kind === 'marker') this.finishMarkerStroke();
+      this.markerArmed = undefined;
+      if (drawing && isFreehand(drawing.kind)) this.finishMarkerStroke();
       else this.cancel();
       return true;
     }
-    if (drawing?.kind !== 'path') return false;
+    if (!drawing || !isMultiPointDrawing(drawing.kind)) return false;
+    if (this.touchStep?.id === drawing.id) {
+      this.completeTouchStep(drawing,this.touchStep.points);
+      return true;
+    }
     const overlay = this.chart.getOverlays({ id: drawing.id })[0];
     // The current step is the moving preview. Only earlier steps were placed by clicking.
     const points = overlay?.points.slice(0, Math.max(0, overlay.currentStep - 1)) ?? [];
@@ -562,7 +658,7 @@ export class ChartDrawings {
 
   finishMarkerStroke(): void {
     const drawing = this.pending;
-    if (drawing?.kind !== 'marker') return;
+    if (!drawing || !isFreehand(drawing.kind)) return;
     const points = this.chart.getOverlays({ id: drawing.id })[0]?.points ?? [];
     this.chart.removeOverlay({ id: drawing.id });
     void this.saveAnchors(drawing, points, true, true).catch(error => this.report((error as Error).message));
@@ -605,7 +701,7 @@ export class ChartDrawings {
   private get markerDuration(): number { return DURATIONS[this.options.interval?.() ?? '5m']; }
 
   drawingPixels(drawing: Drawing) {
-    return drawing.kind === 'marker' ? markerPixels(this.chart, drawing.anchors, this.markerDuration)
+    return isFreehand(drawing.kind) ? markerPixels(this.chart, drawing.anchors, this.markerDuration)
       : this.chart.convertToPixel(drawing.anchors, { paneId });
   }
 
@@ -909,7 +1005,7 @@ export class ChartDrawings {
       const bars = this.chart.getDataList();
       const timestamp = (anchor: Anchor, index: number) => {
         if (!horizontal) return anchor.timestamp;
-        if (drawing.kind !== 'marker') return values[index]?.timestamp ?? anchor.timestamp;
+        if (!isFreehand(drawing.kind)) return values[index]?.timestamp ?? anchor.timestamp;
         return markerTimeAtIndex(bars, markerIndexAtTime(bars, anchor.timestamp, this.markerDuration) + horizontal, this.markerDuration);
       };
       const anchors = drawing.anchors.map((anchor, index) => ({
@@ -987,11 +1083,11 @@ export class ChartDrawings {
     const instrument = previewInstrument ?? this.instrument;
     const draft = !previewInstrument && this.zoneTextDraft?.id === drawing.id ? this.zoneTextDraft : undefined;
     const style = { ...DEFAULT_DRAWING_STYLE, ...(isPositionKind(drawing.kind) ? DEFAULT_POSITION_STYLE
-      : drawing.kind === 'note' ? noteStyle : drawing.kind === 'marker' ? markerStyle : {}),
+      : drawing.kind === 'note' ? noteStyle : isFreehand(drawing.kind) ? freehandStyle(drawing.kind) : {}),
       ...drawing.style, ...(draft ? { labels: true } : {}) };
-    return { text: draft?.text ?? drawing.text, editing: Boolean(draft), selected: !previewInstrument && this.selectedIds.has(drawing.id),
+    return { text: draft?.text ?? drawing.text, attachment:drawing.attachment, editing: Boolean(draft), selected: !previewInstrument && this.selectedIds.has(drawing.id),
       hovered: !previewInstrument && this.hoveredId === drawing.id, style,
-      ...(drawing.kind === 'marker' ? { markerDuration: previewInterval ? DURATIONS[previewInterval] : this.markerDuration } : {}),
+      ...(isFreehand(drawing.kind) ? { markerDuration: previewInterval ? DURATIONS[previewInterval] : this.markerDuration } : {}),
       ...(isPositionKind(drawing.kind) && instrument ? {
         position: { settings: drawing.position ?? DEFAULT_POSITION_SETTINGS, spec: positionSpec(instrument) }
       } : {}) };
@@ -1034,7 +1130,7 @@ export class ChartDrawings {
   }
 
   private overlayStyles(drawing: Drawing): OverlayCreate['styles'] {
-    const style = { ...(drawing.kind === 'marker' ? markerStyle : DEFAULT_DRAWING_STYLE), ...drawing.style };
+    const style = { ...(isFreehand(drawing.kind) ? freehandStyle(drawing.kind) : DEFAULT_DRAWING_STYLE), ...drawing.style };
     const lineStyle = style.dash === 'solid' ? 'solid' : 'dashed';
     const dashes = style.dash === 'dotted' ? [1, 4] : [6, 4];
     const fill = style.fill + Math.round(style.fillOpacity * 2.55).toString(16).padStart(2, '0');
@@ -1064,11 +1160,11 @@ export class ChartDrawings {
       points: drawing.anchors.map(anchor => ({ ...anchor })), extendData: this.overlayData(drawing),
       styles:this.overlayStyles(drawing),
       onDrawEnd: event => {
-        if (drawing.kind === 'marker') this.trackMarker(event, true);
+        if (isFreehand(drawing.kind)) this.trackMarker(event, true);
         return save(event, true);
       },
-      onDrawStart: drawing.kind === 'marker' ? event => this.trackMarker(event) : undefined,
-      onDrawing: drawing.kind === 'marker' ? event => this.trackMarker(event) : magnetPlacement(this.chart, () => this.magnetMode),
+      onDrawStart: isFreehand(drawing.kind) ? event => this.trackMarker(event) : undefined,
+      onDrawing: isFreehand(drawing.kind) ? event => this.trackMarker(event) : magnetPlacement(this.chart, () => this.magnetMode),
       onMouseMove: event => {
         if (this.saved.has(drawing.id) && !this.isLocked(drawing)) this.setHovered(drawing.id);
         const el = this.chart.getDom(paneId,'main');
@@ -1096,7 +1192,7 @@ export class ChartDrawings {
       onPressedMoveStart: event => {
         const grip = /^zone-grip-([0-7])$/.exec(event.figure?.key ?? '');
         resize = grip ? { axes: zoneGrips[Number(grip[1])], original: event.overlay.points.map(p => ({...p})) } : undefined;
-        if (drawing.kind === 'marker' && event.pageX !== undefined && this.chart.getDataList().length === 1) {
+        if (isFreehand(drawing.kind) && event.pageX !== undefined && this.chart.getDataList().length === 1) {
           singleCandleMarkerMove = { x: event.pageX, anchors: readAnchors(this.chart, event.overlay.points) };
         }
       },
@@ -1192,7 +1288,7 @@ export class ChartDrawings {
     if (fresh) {
       if (this.pending?.id !== drawing.id) return;
       this.pending = undefined;
-      if (drawing.kind !== 'marker' || !this.markerArmed) this.setTool('pointer');
+      if (!isFreehand(drawing.kind) || !this.markerArmed) this.setTool('pointer');
     }
     const original = this.saved.get(drawing.id);
     if (!fresh && (!original || original.locked)) return;
@@ -1200,14 +1296,14 @@ export class ChartDrawings {
     readAnchors(this.chart, points).forEach((point, index) => {
       let { timestamp } = point;
       const previous = original?.anchors[index];
-      if (drawing.kind !== 'marker' && previous && timestamp !== previous.timestamp) {
+      if (!isFreehand(drawing.kind) && previous && timestamp !== previous.timestamp) {
         const coordinates = this.chart.convertToPixel([
           { timestamp: previous.timestamp }, { timestamp }
         ], { paneId });
         if (Array.isArray(coordinates) && coordinates[0]?.x === coordinates[1]?.x) timestamp = previous.timestamp;
       }
       const last = anchors.at(-1);
-      if ((drawing.kind !== 'path' && drawing.kind !== 'marker') || last?.timestamp !== timestamp || last.value !== point.value) {
+      if ((!isMultiPointDrawing(drawing.kind) && !isFreehand(drawing.kind)) || last?.timestamp !== timestamp || last.value !== point.value) {
         anchors.push({ timestamp, value: point.value });
       }
     });

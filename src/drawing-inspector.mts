@@ -1,10 +1,12 @@
+import { localizedMarkup as uiMarkup, translate as uiText } from './i18n.ts';
+import { preferences } from './preferences.ts';
 import { DEFAULT_GRID, intervalLabel, intervalTitle, listedIntervals } from './timeframes.ts';
 import { setSwatch, swatchColor } from './drawing-palette.mts';
 import { initialExtent, initialFib, isFib, supportsExtent, visibleOnInterval } from './drawing-settings.ts';
 import { isInterval, DEFAULT_DRAWING_STYLE, type Interval, type DrawingKind, type DrawingStyle, type FibSettings } from './model.ts';
 
 export function mountLevelControls(root: HTMLElement) {
-  root.innerHTML = `
+  root.innerHTML = uiMarkup(`
     <fieldset id="fib-options"><legend>Уровни Фибоначчи</legend>
       <div class="fib-guide">
         <label><input id="fib-guide" type="checkbox"> Линия тренда</label>
@@ -19,12 +21,12 @@ export function mountLevelControls(root: HTMLElement) {
       <div id="fib-levels"></div>
     </fieldset>
     <label id="extent-field">Продлить линии <select id="drawing-extent"><option value="none">Не продлевать</option>
-      <option value="left">Влево</option><option value="right">Вправо</option><option value="both">В обе стороны</option></select></label>`;
+      <option value="left">Влево</option><option value="right">Вправо</option><option value="both">В обе стороны</option></select></label>`);
   const get = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
   const levels = get('fib-levels');
   const intervals = get('drawing-intervals');
   const extra=document.createElement('details');
-  extra.innerHTML='<summary>Другие интервалы</summary>';
+  extra.innerHTML=uiMarkup('<summary>Другие интервалы</summary>');
   const checks=new Map<Interval,HTMLInputElement>();
   let prior:Interval[]|undefined;
   function addInterval(interval:Interval) {
@@ -49,9 +51,9 @@ export function mountLevelControls(root: HTMLElement) {
     const row = document.createElement('div'); row.className = 'fib-level';
     const input = (type: string, field: string) => {
       const el = document.createElement('input'); el.type = type;
-      el.setAttribute('aria-label', field + ' уровня ' + (i + 1)); row.append(el); return el;
+      el.setAttribute('aria-label', field + uiText(' уровня ') + (i + 1)); row.append(el); return el;
     };
-    const enabled = input('checkbox','Видимость'), ratio = input('number','Коэффициент'), color = input('color','Цвет');
+    const enabled = input('checkbox',uiText('Видимость')), ratio = input('number',uiText('Коэффициент')), color = input('color',uiText('Цвет'));
     ratio.step = 'any'; ratio.required = true;
     color.addEventListener('input', () => { color.dataset.custom = 'true'; });
     color.addEventListener('change', () => { color.dataset.custom = 'true'; });
@@ -65,7 +67,7 @@ export function mountLevelControls(root: HTMLElement) {
     if (isFib(kind)) get('extent-place').append(extentField); else root.append(extentField);
     extentField.hidden = !supportsExtent(kind); extent.value = style.extent ?? initialExtent(kind);
     prior=style.intervals;
-    const active=localStorage.getItem('interval');
+    const active=preferences.getItem('interval');
     for (const interval of listedIntervals(isInterval(active)?active:undefined)) addInterval(interval);
     for (const [k,check] of checks) check.checked=visibleOnInterval(prior,k);
     if (!isFib(kind)) return;
@@ -90,7 +92,7 @@ export function mountLevelControls(root: HTMLElement) {
     const fib: FibSettings = { guide: guide.checked, guideColor: swatchColor(guideColor), guideWidth: Number(guideWidth.value),
       guideDash: guideDash.value as DrawingStyle['dash'], reverse: reverse.checked, percent: percent.checked,
       levels: levelRows.filter(({row}) => !row.hidden).map(({ enabled, ratio, color }) => {
-        if (!Number.isFinite(ratio.valueAsNumber)) throw new Error('Введите числовой коэффициент для каждого уровня Фибоначчи.');
+        if (!Number.isFinite(ratio.valueAsNumber)) throw new Error(uiText('Введите числовой коэффициент для каждого уровня Фибоначчи.'));
         if (color.dataset.custom !== 'true') setSwatch(color,stroke);
         return { enabled: enabled.checked, ratio: ratio.valueAsNumber, ...(color.dataset.custom === 'true' ? { color: swatchColor(color) } : {}) };
       }) };

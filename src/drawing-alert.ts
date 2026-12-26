@@ -1,23 +1,24 @@
+import { translate as uiText } from './i18n.ts';
 import type { Anchor, Drawing, DrawingKind } from './model.ts';
 import { calculatePosition, DEFAULT_POSITION_SETTINGS, isPositionKind, type PositionSpec } from './position.ts';
 import type { PriceAlert, Tick } from './alerts.ts';
 
 export const lineConditions = {
-  both:'Пересечение', up:'Пересечение снизу вверх', down:'Пересечение сверху вниз',
-  above:'Больше чем', below:'Меньше чем'
+  both:uiText('Пересечение'), up:uiText('Пересечение снизу вверх'), down:uiText('Пересечение сверху вниз'),
+  above:uiText('Больше чем'), below:uiText('Меньше чем')
 };
 const zoneConditions = {
-  enter:'Входит в прямоугольник', exit:'Выходит из прямоугольника',
-  inside:'В прямоугольнике', outside:'Вне прямоугольника',
-  above:'Больше чем',below:'Меньше чем'
+  enter:uiText('Входит в прямоугольник'), exit:uiText('Выходит из прямоугольника'),
+  inside:uiText('В прямоугольнике'), outside:uiText('Вне прямоугольника'),
+  above:uiText('Больше чем'),below:uiText('Меньше чем')
 };
-const channelConditions = {...zoneConditions,enter:'Входит в канал',exit:'Выходит из канала',inside:'В канале',outside:'Вне канала'};
-const positionConditions = {position:'Достигает уровня входа, стоп-уровня или цели'};
+const channelConditions = {...zoneConditions,enter:uiText('Входит в канал'),exit:uiText('Выходит из канала'),inside:uiText('В канале'),outside:uiText('Вне канала')};
+const positionConditions = {position:uiText('Достигает уровня входа, стоп-уровня или цели')};
 export const conditions = {...lineConditions,...zoneConditions,...positionConditions};
 export const drawingLabels = {
-  level:'Горизонтальная линия', horizontalRay:'Горизонтальный луч', trend:'Линия тренда',
-  zone:'Прямоугольник',parallelChannel:'Параллельный канал',
-  longPosition:'Длинная позиция',shortPosition:'Короткая позиция'
+  level:uiText('Горизонтальная линия'), horizontalRay:uiText('Горизонтальный луч'), trend:uiText('Линия тренда'),
+  zone:uiText('Прямоугольник'),parallelChannel:uiText('Параллельный канал'),
+  longPosition:uiText('Длинная позиция'),shortPosition:uiText('Короткая позиция')
 };
 export type AlertKind=keyof typeof drawingLabels;
 export function supportsAlert(kind:DrawingKind):kind is AlertKind {return Object.hasOwn(drawingLabels,kind);}
@@ -39,7 +40,7 @@ export function conditionText(a:Pick<PriceAlert,'condition'|'target'>) {
   return list[a.condition]??conditions[a.condition];
 }
 export function drawingTarget(d:Drawing,spec?:PositionSpec):Target {
-  if(!supportsAlert(d.kind))throw Error('Для этого объекта нет оповещений.');
+  if(!supportsAlert(d.kind))throw Error(uiText('Для этого объекта нет оповещений.'));
   const result:Target={id:d.id,kind:d.kind,anchors:d.anchors.map(({timestamp,value})=>({timestamp,value})),name:d.name};
   if(isPositionKind(d.kind)&&spec){
     const stats=calculatePosition(d.kind,d.anchors,d.position??DEFAULT_POSITION_SETTINGS,spec);
@@ -52,12 +53,12 @@ export function validateTarget(t:Target) {
   if(!t||!supportsAlert(t.kind)||typeof t.id!=='string'||!t.id||t.id.length>80||
     !Array.isArray(t.anchors)||t.anchors.length!==(isPositionKind(t.kind)?4:t.kind==='parallelChannel'?3:
       t.kind==='zone'||t.kind==='trend'?2:1)||t.anchors.some(p=>!Number.isSafeInteger(p.timestamp)||!Number.isFinite(p.value)||p.value<=0))
-    throw Error('Некорректные точки объекта.');
+    throw Error(uiText('Некорректные точки объекта.'));
   const [a,b,c]=t.anchors;
   if((t.kind==='trend'||t.kind==='parallelChannel')&&a.timestamp===b.timestamp)
-    throw Error('Для наклонной линии выберите разные моменты времени.');
+    throw Error(uiText('Для наклонной линии выберите разные моменты времени.'));
   if(isPositionKind(t.kind)&&!(t.kind==='longPosition'?b.value<a.value&&a.value<c.value:c.value<a.value&&a.value<b.value))
-    throw Error('Проверьте цены входа, стопа и цели.');
+    throw Error(uiText('Проверьте цены входа, стопа и цели.'));
 }
 
 // Evaluate in market coordinates. A zoom, pan or switch to another chart cannot change the rule.
@@ -89,8 +90,8 @@ export function hit(a:PriceAlert,t:Tick,before:number|undefined,previousTime:num
     if(!level)return;
     const mark=level==='entry'?entry:level==='target'?target:stop;
     const pnl=level==='entry'?0:level==='target'?a.target.profit:a.target.risk===undefined?undefined:-a.target.risk;
-    const detail=[targetName(a.target),{entry:'Вход',stop:'Стоп',target:'Цель'}[level]+' '+fmt(mark),
-      a.target.quantity!==undefined?'Кол-во '+fmt(a.target.quantity):'',pnl!==undefined?'ПР/УБ '+fmt(pnl)+' USDT':''].filter(Boolean).join(' · ');
+    const detail=[targetName(a.target),{entry:uiText('Вход'),stop:uiText('Стоп'),target:uiText('Цель')}[level]+' '+fmt(mark),
+      a.target.quantity!==undefined?uiText('Кол-во ')+fmt(a.target.quantity):'',pnl!==undefined?uiText('ПР/УБ ')+fmt(pnl)+' USDT':''].filter(Boolean).join(' · ');
     return {price:mark,direction,detail,level};
   }
   const inside=price>=low&&price<=high;

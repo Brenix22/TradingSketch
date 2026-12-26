@@ -1,3 +1,5 @@
+import { phrase as uiPhrase, translate as uiText } from './i18n.ts';
+import { preferences } from './preferences.ts';
 import { normalizeTabLayout, type mountChartTabs, type TabLayout } from './chart-tabs.mts';
 
 const storageKey = 'named-workspaces-v1';
@@ -6,7 +8,7 @@ const nameKey = (name: string) => name.trim().toLocaleLowerCase('ru');
 function readWorkspaces(): Map<string, TabLayout> {
   const workspaces = new Map<string, TabLayout>();
   try {
-    const raw: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
+    const raw: unknown = JSON.parse(preferences.getItem(storageKey) ?? '[]');
     if (!Array.isArray(raw)) return workspaces;
     const names = new Set<string>();
     for (const entry of raw) {
@@ -44,7 +46,7 @@ export function mountNamedWorkspaces(tabs: Pick<ReturnType<typeof mountChartTabs
       const row = document.createElement('li');
       const open = document.createElement('button');
       open.type = 'button';
-      open.setAttribute('aria-label', `Открыть пространство «${name}»`);
+      open.setAttribute('aria-label', uiPhrase`Открыть пространство «${name}»`);
       const title = document.createElement('strong');
       title.textContent = name;
       const symbols = document.createElement('span');
@@ -72,25 +74,25 @@ export function mountNamedWorkspaces(tabs: Pick<ReturnType<typeof mountChartTabs
     event.preventDefault();
     const name = input.value.trim();
     if (!name) {
-      report('Введите название пространства.');
+      report(uiText('Введите название пространства.'));
       input.focus();
       return;
     }
     const workspaces = readWorkspaces();
     if ([...workspaces.keys()].some(current => nameKey(current) === nameKey(name))) {
-      report('Это название уже занято. Введите другое.');
+      report(uiText('Это название уже занято. Введите другое.'));
       input.select();
       return;
     }
     try {
       workspaces.set(name, tabs.snapshot());
-      localStorage.setItem(storageKey, JSON.stringify(Array.from(workspaces, ([name, layout]) => ({ name, layout }))));
+      preferences.setItem(storageKey, JSON.stringify(Array.from(workspaces, ([name, layout]) => ({ name, layout }))));
       render();
       input.value = '';
-      report(`Пространство «${name}» сохранено.`);
+      report(uiPhrase`Пространство «${name}» сохранено.`);
       input.focus();
     } catch {
-      report('Не удалось сохранить пространство. Текущие вкладки открыты.');
+      report(uiText('Не удалось сохранить пространство. Текущие вкладки открыты.'));
     }
   });
 }

@@ -10,11 +10,13 @@ test('timeframe shortcuts distinguish minutes from months and preserve old alias
   for (const [q,k] of Object.entries({'30':'30m','10mi':'10m','2ч':'2h','2 hours':'2h','60':'1h','240':'4h','1м':'1m','1М':'1M','3M':'3M','1Н':'1w','Д':'1d'}))
     assert.equal(findIntervals(q)[0],k,q);
   for(const q of ['','0','0m','-10','10x','99z']) assert.deepEqual(findIntervals(q),[]);
-  assert.equal(intervalTitle('2h'),'2 часа');
+  assert.equal(intervalTitle('2h','ru'),'2 часа');
+  assert.equal(intervalTitle('2h'),'2 hours');
   assert.deepEqual(findIntervals('10'),['10m','10h','10d','10w','10M']);
   assert.deepEqual(findIntervals('10m'),['10m','10M']);
   assert.deepEqual(findIntervals('10mi'),['10m']);
-  assert.equal(intervalTitle('1M'),'1 месяц');
+  assert.equal(intervalTitle('1M','ru'),'1 месяц');
+  assert.equal(intervalTitle('1M'),'1 month');
   assert.deepEqual(savedIntervals('["1h","1h","n/a","1m"]',[]),['1m','1h']);
   assert.deepEqual(savedIntervals('broken',['15m']),['15m']);
   assert.deepEqual(savedIntervals('[]',['15m']),[]);

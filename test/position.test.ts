@@ -147,7 +147,7 @@ test('POS-21 published increments are applied per supported instrument', () => {
 
 test('POS-22 drawing tools register separate long and short tools', () => {
   assert.deepEqual(DRAWING_TOOLS.filter(tool => isPositionKind(tool.id)).map(({ id, label, anchors }) => [id, label, anchors]), [
-    ['longPosition', 'Длинная позиция', 4], ['shortPosition', 'Короткая позиция', 4]
+    ['longPosition', 'Long position', 4], ['shortPosition', 'Short position', 4]
   ]);
   assert.equal(isPositionKind('zone'), false);
 });
@@ -161,8 +161,8 @@ test('POS-23 overlay uses distinct reward/risk fills, line settings, labels and 
   assert.equal(rects.length, 2);
   assert.deepEqual(rects.map(fig => (fig.styles as { color: string }).color).sort(), ['#00552280', '#aa001180']);
   const captions = figures.filter(fig => fig.type === 'text');
-  assert.ok(captions.some(fig => (fig.attrs as { text: string }).text.startsWith('Цель: 10 (10%)')));
-  assert.ok(captions.some(fig => (fig.attrs as { text: string }).text.includes('Кол-во: 10')));
+  assert.ok(captions.some(fig => (fig.attrs as { text: string }).text.startsWith('Target: 10 (10%)')));
+  assert.ok(captions.some(fig => (fig.attrs as { text: string }).text.includes('Qty: 10')));
   assert.ok(captions.every(fig => (fig.styles as { size: number }).size === 16));
 });
 

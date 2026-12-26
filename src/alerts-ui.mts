@@ -1,3 +1,5 @@
+import { localizedMarkup as uiMarkup, translate as uiText } from './i18n.ts';
+import { preferences } from './preferences.ts';
 import type { Chart } from 'klinecharts';
 import { type Instrument, type Interval } from './model.ts';
 import { listedIntervals } from './timeframes.ts';
@@ -9,7 +11,6 @@ import { frequencies, type PriceAlert, type AlertAPI, type AlertInput, type Snap
 import { alertAudio } from './alert-audio.mts';
 import { alertLines } from './alert-lines.mts';
 
-declare global { interface Window { priceAlerts:AlertAPI } }
 import { market, mountAlertPanel } from './alert-panel.mts';
 const localTime=(v:number)=>new Date(v-new Date(v).getTimezoneOffset()*60000).toISOString().slice(0,16);
 const number=(n:number)=>String(n).replace('.',',');
@@ -33,14 +34,14 @@ function conditionOption([key,label]:[string,string]){
   icon.append(path);option.prepend(icon);
   return option;
 }
-export function mountAlerts(chart:Chart,host:HTMLElement,active:()=>Instrument,period:()=>Interval,
+export function mountAlerts(api:AlertAPI,chart:Chart,host:HTMLElement,active:()=>Instrument,period:()=>Interval,
   markets:()=>Instrument[],load:(updated:()=>void)=>Promise<void>,go:(market:Instrument)=>Promise<void>,remember:(id:Instrument)=>void) {
-  const api=window.priceAlerts;
+
   const editor=document.createElement('dialog');
   editor.className='alerts-dialog';
   editor.id='alert-editor';
   editor.setAttribute('aria-labelledby','alert-title');
-  editor.innerHTML=`
+  editor.innerHTML=uiMarkup(`
     <header><h2 id="alert-title"></h2><button aria-label="Закрыть">×</button></header>
     <form id="alert-form">
     <div class="settings-scroll">
@@ -66,7 +67,7 @@ export function mountAlerts(chart:Chart,host:HTMLElement,active:()=>Instrument,p
     <small>Один общий файл для режима «Свой звук» · до 5 МБ и 30 секунд. Импорт заменяет его сразу для всех оповещений.</small></details>
     </div>
     <p role="alert"></p>
-    <footer><button type="button" id="alert-cancel">Отмена</button><button type="submit">Создать</button></footer></form>`;
+    <footer><button type="button" id="alert-cancel">Отмена</button><button type="submit">Создать</button></footer></form>`);
   document.body.append(editor);
   const el=<T extends HTMLElement=HTMLInputElement>(key:string)=>document.getElementById('alert-'+key) as T;
   const select=(key:string)=>el<HTMLSelectElement>(key);
@@ -80,7 +81,7 @@ export function mountAlerts(chart:Chart,host:HTMLElement,active:()=>Instrument,p
     else panel.warn(msg);
   };
   const remove=(a:PriceAlert)=>{
-    if (window.confirm('Удалить оповещение «'+(a.name||market(a.instrument))+'»?')) void execute({op:'delete',id:a.id});
+    if (window.confirm(uiText('Удалить оповещение «')+(a.name||market(a.instrument))+'»?')) void execute({op:'delete',id:a.id});
   };
   const panel=mountAlertPanel(host,{
     create:()=>open(chart.getDataList().at(-1)?.close??0),
@@ -124,15 +125,15 @@ export function mountAlerts(chart:Chart,host:HTMLElement,active:()=>Instrument,p
   function hint() {
     const mode=select('frequency').value;
     select('interval').disabled=!['bar','close'].includes(mode);
-    select('interval').title=select('interval').disabled?'Интервал графика':'Интервал для проверки';
+    select('interval').title=select('interval').disabled?uiText('Интервал графика'):uiText('Интервал для проверки');
     const label=select('condition').selectedOptions[0]?.text??'';
     const note=el('message').value||el('name').value||[select('market').value.split(':')[1],label,attached?attached.name:el('price').value].filter(Boolean).join(' ');
     el('summary').textContent=note;el('summary').title=note;
-    el('delivery').textContent=['Приложение',el('desktop').checked?'Windows':'',sound()!=='off'?'Звук':''].filter(Boolean).join(', ');
+    el('delivery').textContent=[uiText('Приложение'),el('desktop').checked?'Windows':'',sound()!=='off'?uiText('Звук'):''].filter(Boolean).join(', ');
     select('condition').title=label;
-    el('hint').textContent=/^(demo|import):/.test(select('market').value)?'Статичные данные. Для срабатываний выберите биржевой рынок.':
-      attached?.kind&&isPositionKind(attached.kind)?'Один сигнал на входе, затем один на стопе или цели.':
-      mode==='close'?'Сравниваются закрытия соседних свечей выбранного интервала.':'Проверка с первой полученной сделки. Касание уровня учитывается.';
+    el('hint').textContent=/^(demo|import):/.test(select('market').value)?uiText('Статичные данные. Для срабатываний выберите биржевой рынок.'):
+      attached?.kind&&isPositionKind(attached.kind)?uiText('Один сигнал на входе, затем один на стопе или цели.'):
+      mode==='close'?uiText('Сравниваются закрытия соседних свечей выбранного интервала.'):uiText('Проверка с первой полученной сделки. Касание уровня учитывается.');
   }
   function fillMarket(id:string) {
     const s=select('market');
@@ -143,7 +144,7 @@ export function mountAlerts(chart:Chart,host:HTMLElement,active:()=>Instrument,p
   const sound=()=>select('sound').value as AlertInput['sound'];
   const volume=()=>Number(el('volume').value);
   function soundUI() {
-    select('sound').options[2].text=snapshot.custom||'Свой звук · импортируйте';
+    select('sound').options[2].text=snapshot.custom||uiText('Свой звук · импортируйте');
     select('sound').options[2].disabled=!snapshot.custom;
     editor.querySelector('output')!.textContent=volume()+'%';
   }
@@ -161,10 +162,10 @@ export function mountAlerts(chart:Chart,host:HTMLElement,active:()=>Instrument,p
     el('object').hidden=!target;
     el('object').textContent=target?targetName(target):'';
     el('object').title=el('object').textContent;
-    save.textContent=a&&!copy?'Сохранить':'Создать';
+    save.textContent=a&&!copy?uiText('Сохранить'):uiText('Создать');
     editing=copy?undefined:a?.id;
     error.textContent='';
-    el('title').textContent=editing?'Настроить оповещение':'Создать оповещение для';
+    el('title').textContent=editing?uiText('Настроить оповещение'):uiText('Создать оповещение для');
     el('price').value=price>0?number(price):'';
     if(a)select('condition').value=a.condition;
     select('frequency').value=a?.frequency??(target&&!position?'bar':'once');
@@ -175,9 +176,9 @@ export function mountAlerts(chart:Chart,host:HTMLElement,active:()=>Instrument,p
     el('message').value=a?.message??'';
     el('expiry').value=a?.expires && a.expires>Date.now()?localTime(a.expires):'';
     el('desktop').checked=a?.desktop??true;
-    select('sound').value=a?.sound??localStorage.getItem('alert-sound')??'bell';
+    select('sound').value=a?.sound??preferences.getItem('alert-sound')??'bell';
     if (!sound()||(sound()==='custom'&&!snapshot.custom)) select('sound').value='bell';
-    el('volume').value=String(a?.volume??localStorage.getItem('alert-volume')??65);
+    el('volume').value=String(a?.volume??preferences.getItem('alert-volume')??65);
     soundUI();
     fillMarket(a?.instrument??active());
     editor.style.inset=editor.style.margin='';
@@ -202,7 +203,7 @@ export function mountAlerts(chart:Chart,host:HTMLElement,active:()=>Instrument,p
       snapshot=await audio.importFile(file);
       select('sound').value='custom';
       soundUI();hint();error.textContent='';
-    } catch(e) {warn('Не удалось импортировать звук. '+(e instanceof Error?e.message:''));}
+    } catch(e) {warn(uiText('Не удалось импортировать звук. ')+(e instanceof Error?e.message:''));}
   };
   const save=editor.querySelector<HTMLButtonElement>('button[type=submit]')!;
   editor.querySelector('form')!.onsubmit=async e=>{
@@ -217,8 +218,8 @@ export function mountAlerts(chart:Chart,host:HTMLElement,active:()=>Instrument,p
     if (await execute({op:'save',id:editing,input})) {
       editor.close();
       remember(input.instrument);
-      localStorage.setItem('alert-sound',input.sound);
-      localStorage.setItem('alert-volume',String(input.volume));
+      preferences.setItem('alert-sound',input.sound);
+      preferences.setItem('alert-volume',String(input.volume));
     }
     save.disabled=false;
   };

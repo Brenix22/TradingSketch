@@ -163,9 +163,6 @@ svg { display: block; width: 18px; height: 18px; flex: none; }
 .favorites-rack .favorites-grip { min-width: 20px; padding: 0 2px; cursor: grab; touch-action: none; color: var(--muted); font-size: 16px; }
 .favorites-rack .favorites-grip:active { cursor: grabbing; }
 .drawing-toolbar .pointer-tool { flex: none; font-size: 16px; }
-.drawing-toolbar #tools-menu-button { flex: none; }
-#tools-menu-button .tools-full-label, #tools-menu-button .tools-short-label { width: auto; }
-#tools-menu-button .tools-short-label { display: none; }
 .tools-menu { position: absolute; z-index: 6; top: calc(var(--chart-toolbar-height) + var(--drawing-toolbar-height) + 5px); right: 8px; width: min(310px, 94%); max-height: calc(100% - var(--chart-toolbar-height) - var(--drawing-toolbar-height) - 17px);
   overflow: auto; padding: 5px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--raised); box-shadow: 0 8px 24px #0008; }
 .tools-menu-heading { display: flex; justify-content: space-between; padding: 7px 8px 5px; font-size: 11px; color: var(--muted); }
@@ -290,15 +287,12 @@ dialog input, dialog select { width: 100%; min-width: 0; min-height: 34px; color
   .drawing-toolbar button { min-height: 34px; padding-inline: 4px; }
   .drawing-toolbar .drawing-options button { min-width: 26px; }
   .drawing-toolbar:has(#position-place-exact:not([hidden])) .drawing-options { display: none; }
-  #tools-menu-button { font-size: 11px; }
   .object-toolbar { left: 6px; max-width: calc(100% - 12px); }
   .tool-menu-row button { min-height: 40px; }
   .picker-options button { align-items: flex-start; flex-direction: column; gap: 3px; }
 }
 @media (max-width: 365px) {
   .drawing-toolbar .drawing-options button { min-width: 23px; }
-  #tools-menu-button .tools-full-label { display: none; }
-  #tools-menu-button .tools-short-label { display: inline-block; }
   .watchlist-edit-row button { width: 36px; height: 36px; }
 }
 @media (max-width: 420px) {

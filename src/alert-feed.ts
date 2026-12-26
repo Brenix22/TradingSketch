@@ -1,3 +1,4 @@
+import { translate as uiText } from './i18n.ts';
 import { bucketStart, shiftBucket, isSpotSource, type Source, type SymbolName, type Interval } from './model.ts';
 import { binanceBars } from './binance.ts';
 import { spotBars } from './spot-markets.ts';
@@ -10,7 +11,7 @@ export function tradeFeed(source:Source,symbol:SymbolName) {
     case 'binance-spot': return {url:'wss://data-stream.binance.vision/ws/'+lower+'@trade'};
     case 'bybit-spot': return {url:'wss://stream.bybit.com/v5/public/spot', subscribe:{op:'subscribe',args:['publicTrade.'+symbol]}};
     case 'okx-spot': return {url:'wss://ws.okx.com:8443/ws/v5/public',subscribe:{op:'subscribe',args:[{channel:'trades',instId:pair}]}};
-    default: throw Error('Нет потока сделок');
+    default: throw Error(uiText('Нет потока сделок'));
   }
 }
 
@@ -39,11 +40,11 @@ export function monitor(key:string,emit:(t:Tick)=>void,state:(s:string)=>void) {
   let stopped=false, attempts=0, socket:WebSocket|undefined;
   let timer:NodeJS.Timeout;
   const retry=(fn:()=>void)=>{
-    state('Нет данных · повтор');
+    state(uiText('Нет данных · повтор'));
     timer=setTimeout(fn,Math.min(30000,1000*2**Math.min(5,attempts++))+Math.random()*500);
   };
   if (source==='demo'||source==='import') {
-    state('Статичные данные');
+    state(uiText('Статичные данные'));
     return ()=>{};
   }
   // Request the last two completed candles, never an intrabar high or low.
@@ -55,14 +56,14 @@ export function monitor(key:string,emit:(t:Tick)=>void,state:(s:string)=>void) {
         const bars=isSpotSource(source)?await spotBars(source,symbol,period,query):await binanceBars(symbol,period,query);
         if (stopped) return;
         const previous=shiftBucket(end,period,-1);
-        if (!bars.some(b=>b.timestamp===previous)) throw Error('Нет закрытия');
+        if (!bars.some(b=>b.timestamp===previous)) throw Error(uiText('Нет закрытия'));
         for (const b of bars) {
           const time=shiftBucket(b.timestamp,period)-1;
           if (time>=end) continue;
           emit({price:b.close,time,sequence:String(time)});
         }
         attempts=0;
-        state('По закрытию');
+        state(uiText('По закрытию'));
         timer=setTimeout(()=>void closed(period),Math.min(2_000_000_000,Math.max(500,shiftBucket(end,period)+2000-Date.now())));
       } catch { if (!stopped) retry(()=>void closed(period)); }
     }
@@ -90,7 +91,7 @@ export function monitor(key:string,emit:(t:Tick)=>void,state:(s:string)=>void) {
       s.onopen=()=>{
         if (s!==socket||stopped) return;
         if (route.subscribe) s.send(JSON.stringify(route.subscribe));
-        state('Ожидание сделок');
+        state(uiText('Ожидание сделок'));
       };
       s.onerror=s.onclose=lost;
       s.onmessage=e=>{
@@ -99,7 +100,7 @@ export function monitor(key:string,emit:(t:Tick)=>void,state:(s:string)=>void) {
           if (seen.has(t.sequence)) continue;
           last=Date.now();
           attempts=0;
-          state('В сети');
+          state(uiText('В сети'));
           emit(t);
           seen.add(t.sequence);
           if (seen.size>4096) seen.delete(seen.values().next().value!);

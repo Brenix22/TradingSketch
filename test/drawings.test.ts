@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { drawingFigures, FAVORITE_TOOLS, intersectsDrawing, zoneHandles } from '../src/drawing-tools.ts';
+import { isAddedDrawing } from '../src/drawing-catalog.ts';
 import { zoneStyle, zoneSettings } from '../src/drawing-settings.ts';
 import { compatiblePreset } from '../src/drawing-templates.mts';
 import { MarketStore } from '../src/data.ts';
@@ -115,10 +116,10 @@ test('selected Long and Short Position badges survive a rectangle label crossing
       .map(figure => (figure.attrs as { text:string }).text);
     assert.deepEqual(labels(render(zone, zonePoints)), ['FVG 4H']);
     const selected = labels(render(position, positionPoints));
-    assert.ok(selected.some(text => text.includes('Кол-во: 20')));
-    assert.ok(selected.includes('Соотношение риск/прибыль: 2'));
-    assert.ok(selected.some(text => text.startsWith('Стоп:')));
-    assert.ok(selected.some(text => text.startsWith('Цель:')));
+    assert.ok(selected.some(text => text.includes('Qty: 20')));
+    assert.ok(selected.includes('Risk/reward ratio: 2'));
+    assert.ok(selected.some(text => text.startsWith('Stop:')));
+    assert.ok(selected.some(text => text.startsWith('Target:')));
     for (const endX of [130, 260]) {
       render(zone, zonePoints);
       assert.deepEqual(labels(render(position, [...positionPoints.slice(0, 3), { x:endX, y:60 }])), selected);
@@ -143,6 +144,7 @@ test('marquee selects visible extensions and excludes empty space inside a line 
 
 test('favorite drawing tools produce their geometry and distinguish a ray from a full level', () => {
   for (const kind of FAVORITE_TOOLS) {
+    if (isAddedDrawing(kind)) continue;
     assert.ok(drawingFigures(kind, [first, second, third], bounds).length, kind);
   }
   const line = (kind: 'level' | 'horizontalRay') => drawingFigures(kind, [first], bounds)[0].attrs;

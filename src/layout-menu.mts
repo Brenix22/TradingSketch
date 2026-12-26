@@ -1,11 +1,12 @@
+import { translate as uiText } from './i18n.ts';
 import { cells, layouts, syncLabels, type Layout, type Links, type SyncKey } from './layouts.ts';
 
 const notes:Record<SyncKey,string> = {
-  instrument:'Выбирать одну биржу и инструмент на всех графиках',
-  interval:'Менять таймфрейм одновременно на всех графиках',
-  crosshair:'Отмечать ту же свечу по времени на остальных графиках',
-  time:'При перемещении графика выравнивать время, сохраняя собственный масштаб',
-  range:'Показывать одинаковый промежуток времени при прокрутке и масштабировании'
+  instrument:uiText('Выбирать одну биржу и инструмент на всех графиках'),
+  interval:uiText('Менять таймфрейм одновременно на всех графиках'),
+  crosshair:uiText('Отмечать ту же свечу по времени на остальных графиках'),
+  time:uiText('При перемещении графика выравнивать время, сохраняя собственный масштаб'),
+  range:uiText('Показывать одинаковый промежуток времени при прокрутке и масштабировании')
 };
 
 function icon(mode:Layout) {
@@ -36,8 +37,8 @@ export function mountLayoutMenu(choose:(mode:Layout)=>void, toggle:(key:SyncKey)
     const option = document.createElement('button');
     option.type='button';
     option.dataset.layout=mode;
-    option.title=mode==='c1'?'Один график':mode==='c11'?'Два графика рядом':mode==='r11'?'Два графика друг над другом':
-      'Графиков: '+count+' · '+(mode[0]==='c'?'столбцы':'строки')+' '+mode.slice(1).split('').join(' + ');
+    option.title=mode==='c1'?uiText('Один график'):mode==='c11'?uiText('Два графика рядом'):mode==='r11'?uiText('Два графика друг над другом'):
+      uiText('Графиков: ')+count+' · '+(mode[0]==='c'?uiText('столбцы'):uiText('строки'))+' '+mode.slice(1).split('').join(' + ');
     option.setAttribute('aria-label',option.title);
     option.innerHTML = icon(mode);
     option.onclick = () => { menu.hidePopover(); choose(mode); };
@@ -45,7 +46,7 @@ export function mountLayoutMenu(choose:(mode:Layout)=>void, toggle:(key:SyncKey)
     choices.set(mode,option);
   }
   const heading = document.createElement('div');
-  heading.textContent='Синхронизировать на всех графиках';
+  heading.textContent=uiText('Синхронизировать на всех графиках');
   heading.className='layout-caption';
   menu.append(heading);
   for (const key of Object.keys(syncLabels) as SyncKey[]) {

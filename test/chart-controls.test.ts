@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { Chart } from 'klinecharts';
 import { mountChartControls } from '../src/chart-controls.mts';
 import { mountChartWheel } from '../src/chart-wheel.mts';
+import { appLanguage, useUiLanguage } from '../src/i18n.ts';
 import type { Instrument } from '../src/model.ts';
 
 class TestElement extends EventTarget {
@@ -33,6 +34,9 @@ class TestElement extends EventTarget {
 }
 
 function harness(t: TestContext, loadMarkets: (updated: () => void) => Promise<void> = async () => {}) {
+  const previousLanguage = appLanguage;
+  useUiLanguage('ru');
+  t.after(() => useUiLanguage(previousLanguage));
   const doc = new TestElement();
   const plot = new TestElement();
   const volume = new TestElement();

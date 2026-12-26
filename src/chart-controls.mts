@@ -1,12 +1,15 @@
+import { SOURCE_LABELS } from './localized-market.mts';
+import { translate as uiText } from './i18n.ts';
+import { preferences } from './preferences.ts';
 import { interactionBlocked, mountChartWheel } from './chart-wheel.mts';
 import type { Chart } from 'klinecharts';
-import { DETAILS, SOURCE_LABELS, isSpotSource, instrumentParts, type Instrument, type Interval, type SymbolName } from './model.ts';
+import { DETAILS, isSpotSource, instrumentParts, type Instrument, type Interval, type SymbolName } from './model.ts';
 import { mountIntervalPicker } from './interval-picker.mts';
 export { intervalLabel } from './timeframes.ts';
 const instrumentNames: Record<SymbolName, string> = {
   BTCUSDT: 'Биткоин', ETHUSDT: 'Эфириум', SOLUSDT: 'Solana', SPYUSDT: 'ETF на S&P 500', CLUSDT: 'Нефть WTI'
 };
-export const instrumentLabel = (symbol: SymbolName) => instrumentNames[symbol] ?? DETAILS[symbol]?.name ?? symbol.replace(/USDT$/, '');
+export const instrumentLabel = (symbol: SymbolName) => uiText(instrumentNames[symbol] ?? DETAILS[symbol]?.name ?? symbol.replace(/USDT$/, ''));
 export const DEFAULT_BAR_SPACE = 8;
 
 type Choice = { label: string; detail: string; aliases: readonly string[]; select: () => void; instrument?: Instrument };
@@ -55,25 +58,25 @@ export function mountChartControls(
   let recentFirst = false;
   let recentMarkets: string[] = [];
   try {
-    const stored: unknown = JSON.parse(localStorage.getItem(recentMarketsKey) ?? '[]');
+    const stored: unknown = JSON.parse(preferences.getItem(recentMarketsKey) ?? '[]');
     if (Array.isArray(stored)) recentMarkets = [...new Set(stored.filter(item => typeof item === 'string'))].slice(0, recentMarketLimit);
   } catch { /* Start with an empty list if stored recents cannot be read. */ }
 
   function rememberMarket(instrument: Instrument): void {
     if (recentMarkets[0] === instrument) return;
     recentMarkets = [instrument, ...recentMarkets.filter(item => item !== instrument)].slice(0, recentMarketLimit);
-    localStorage.setItem(recentMarketsKey, JSON.stringify(recentMarkets));
+    preferences.setItem(recentMarketsKey, JSON.stringify(recentMarkets));
   }
 
   function setChartType(type: ChartType): void {
     chartType.value = type;
     setSeriesStyle(chart,type);
   }
-  const savedChartType = localStorage.getItem(chartTypeKey);
+  const savedChartType = preferences.getItem(chartTypeKey);
   setChartType(isChartType(savedChartType) ? savedChartType : 'candlestick');
   function applyChartType(type: ChartType): void {
     setChartType(type);
-    localStorage.setItem(chartTypeKey, type);
+    preferences.setItem(chartTypeKey, type);
   }
   chartType.addEventListener('change', () => {
     const type = chartType.value;
@@ -143,7 +146,7 @@ export function mountChartControls(
     else {
       input.removeAttribute('aria-activedescendant');
       const empty = document.createElement('p');
-      empty.textContent = 'Ничего не найдено';
+      empty.textContent = uiText('Ничего не найдено');
       options.append(empty);
     }
   }
@@ -152,7 +155,7 @@ export function mountChartControls(
     if (dialog.open) return;
     returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     heading.textContent = title;
-    input.placeholder = 'Найти инструмент';
+    input.placeholder = uiText('Найти инструмент');
     filters.hidden = !market;
     filter = 'all';
     exchange.value = '';
@@ -167,18 +170,18 @@ export function mountChartControls(
 
   const intervals = mountIntervalPicker(onInterval);
 
-  function showSymbols(initial: string, select = onSymbol, title = 'Поиск инструментов', current?: Instrument): void {
+  function showSymbols(initial: string, select = onSymbol, title = uiText('Поиск инструментов'), current?: Instrument): void {
     if (dialog.open) return;
     scopedTicker = current ? instrumentParts(current)[1] : undefined;
     recentFirst = initial === '';
     const entries = () => markets().map((instrument): Choice => {
       const [source,ticker] = instrumentParts(instrument);
       const name = instrumentLabel(ticker);
-      const kind = source === 'binance' ? 'Бессрочный фьючерс' : isSpotSource(source) ? 'Спот' : 'Локальные данные';
+      const kind = source === 'binance' ? uiText('Бессрочный фьючерс') : isSpotSource(source) ? uiText('Спот') : uiText('Локальные данные');
       const base = ticker.slice(0, -4);
       return { instrument, label:source === 'binance' ? ticker+'.P' : ticker,
         detail:`${SOURCE_LABELS[source]} · ${kind} · ${name}`,
-        aliases:[ticker,base,`${base}/USDT`,`${base}-USDT`,name,DETAILS[ticker]?.name ?? '',SOURCE_LABELS[source],kind],
+        aliases:[ticker,base,`${base}/USDT`,`${base}-USDT`,name,instrumentNames[ticker] ?? '',DETAILS[ticker]?.name ?? '',SOURCE_LABELS[source],kind],
         select:() => select(instrument) };
     });
     const requested = ++revision;
@@ -201,7 +204,7 @@ export function mountChartControls(
   exchange.addEventListener('change',() => { renderOptions(); input.focus(); });
   symbolButton.addEventListener('click', () => {
     const instrument = currentMarket();
-    showSymbols(instrumentParts(instrument)[1], onSymbol, 'Поиск инструментов', instrument);
+    showSymbols(instrumentParts(instrument)[1], onSymbol, uiText('Поиск инструментов'), instrument);
   });
   dialog.querySelector('.picker-close')!.addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => {
@@ -271,6 +274,6 @@ export function mountChartControls(
     type: () => chartType.value as ChartType,
     setChartType, applyChartType, rememberMarket, updateInterval:intervals.update,
     resetView: () => { if (canNavigate()) changeView(navigationActions.reset); },
-    chooseForNewTab: (select: (instrument: Instrument) => void) => showSymbols('', select, 'Новая вкладка графика')
+    chooseForNewTab: (select: (instrument: Instrument) => void) => showSymbols('', select, uiText('Новая вкладка графика'))
   };
 }

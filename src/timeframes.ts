@@ -1,3 +1,5 @@
+import { preferences } from './preferences.ts';
+import { appLanguage, type AppLanguage } from './i18n.ts';
 import { DURATIONS, INTERVALS, INTERVAL_LIMITS, isInterval, type Interval } from './model.ts';
 
 export const DEFAULT_FAVORITES:Interval[] = ['1m','5m','15m','1h','4h','1d','1w','1M'];
@@ -11,9 +13,10 @@ const units = {
 };
 const plural = new Intl.PluralRules('ru');
 const unit = (k:Interval) => units[k.slice(-1) as keyof typeof units];
-export function intervalLabel(k:Interval) { return parseInt(k)+unit(k)[0]; }
-export function intervalTitle(k:Interval) {
+export function intervalLabel(k:Interval) { return appLanguage==='en' ? k : parseInt(k)+unit(k)[0]; }
+export function intervalTitle(k:Interval, language:AppLanguage=appLanguage) {
   const count = parseInt(k);
+  if (language==='en') return count+' '+(count===1 ? unit(k)[4].slice(0,-1) : unit(k)[4]);
   const form = plural.select(count);
   return count+' '+unit(k)[form==='one'?1:form==='few'?2:3];
 }
@@ -32,7 +35,7 @@ export function sortedIntervals(values:Iterable<Interval>):Interval[] {
 // Include newly created intervals in related controls without rendering the
 // entire universe of minute counts every time a dialog opens.
 export function listedIntervals(current?:Interval):Interval[] {
-  return sortedIntervals([...INTERVALS,...savedIntervals(localStorage.getItem('interval-grid'),[]),
+  return sortedIntervals([...INTERVALS,...savedIntervals(preferences.getItem('interval-grid'),[]),
     ...(current ? [current] : [])]);
 }
 

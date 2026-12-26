@@ -1,14 +1,15 @@
+import { translate as uiText } from './i18n.ts';
 import type { Chart, PaneOptions } from 'klinecharts';
 import type { Indicator } from './indicators.mts';
 
 const price='candle_pane';
 const icons={
-  up:['Переместить панель вверх','M8 14V2m-5 5 5-5 5 5'],
-  down:['Переместить панель вниз','M8 2v12m-5-5 5 5 5-5'],
-  remove:['Удалить панель','M2 4h12M6 4V2h4v2M4 4l1 10h6l1-10'],
-  collapse:['Свернуть панель','M4 2l4 4 4-4M4 14l4-4 4 4'],
-  maximize:['Развернуть панель','M2 6V3h12v3M2 10v3h12v-3'],
-  restore:['Восстановить панель','M3 6V3h3m4 0h3v3m0 4v3h-3m-4 0H3v-3']
+  up:[uiText('Переместить панель вверх'),'M8 14V2m-5 5 5-5 5 5'],
+  down:[uiText('Переместить панель вниз'),'M8 2v12m-5-5 5 5 5-5'],
+  remove:[uiText('Удалить панель'),'M2 4h12M6 4V2h4v2M4 4l1 10h6l1-10'],
+  collapse:[uiText('Свернуть панель'),'M4 2l4 4 4-4M4 14l4-4 4 4'],
+  maximize:[uiText('Развернуть панель'),'M2 6V3h12v3M2 10v3h12v-3'],
+  restore:[uiText('Восстановить панель'),'M3 6V3h3m4 0h3v3m0 4v3h-3m-4 0H3v-3']
 };
 type Command=keyof typeof icons;
 type Pane={item:Indicator;id:string};
@@ -124,7 +125,7 @@ export function mountPaneControls(chart:Chart,host:HTMLElement,panes:()=>Pane[],
         bar.className='pane-buttons';
         bar.dataset.pane=id;
         bar.role='group';
-        bar.setAttribute('aria-label','Панель · '+(item.kind==='VOL'?'Объём':item.kind));
+        bar.setAttribute('aria-label',uiText('Панель · ')+(item.kind==='VOL'?uiText('Объём'):item.kind));
         bar.onkeydown=e=>e.stopPropagation();
         bar.onclick=e=>e.stopPropagation();
         bars.set(id,bar);host.append(bar);
@@ -149,7 +150,7 @@ export function mountPaneControls(chart:Chart,host:HTMLElement,panes:()=>Pane[],
       if(!afterLayout){
         const name=document.createElement('span');
         name.className='pane-caption';
-        name.textContent=item.kind==='VOL'?'Объём':item.kind+(item.length?' '+item.length:'');
+        name.textContent=item.kind==='VOL'?uiText('Объём'):item.kind+(item.length?' '+item.length:'');
         bar.append(name);
       }
     }

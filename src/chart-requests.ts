@@ -1,4 +1,4 @@
-import type {MarketApi, Page, PageRequest} from './model.ts';
+import type {MarketDataApi, Page, PageRequest} from './model.ts';
 
 export const retryDelay=(attempt:number)=>[1000,3000,5000,10000,20000][attempt]??30000;
 function temporary(message:string) {
@@ -7,7 +7,7 @@ function temporary(message:string) {
 
 // Keep the original loader callback and viewport alive during an outage.
 // Never replace a populated chart with a second initial page.
-export function chartRequests(api:Pick<MarketApi,'bars'|'cancelLoads'>,slot:number) {
+export function chartRequests(api:Pick<MarketDataApi,'bars'|'cancelLoads'>,slot:number) {
   let owner=new AbortController();
   function cancel() {
     owner.abort();

@@ -1,9 +1,10 @@
+import { translate as uiText } from './i18n.ts';
 import { bucketStart, isInterval, isSpotSymbol, SOURCES, type Instrument, type Interval } from './model.ts';
 
 import {choices,conditions,hit,validateTarget,type Target} from './drawing-alert.ts';
 export {conditions};
-export const frequencies = { once:'Один раз', every:'Каждый раз', bar:'Раз за свечу', close:'При закрытии свечи' };
-export const states = { active:'Активно', paused:'На паузе', triggered:'Сработало', expired:'Истекло' };
+export const frequencies = { once:uiText('Один раз'), every:uiText('Каждый раз'), bar:uiText('Раз за свечу'), close:uiText('При закрытии свечи') };
+export const states = { active:uiText('Активно'), paused:uiText('На паузе'), triggered:uiText('Сработало'), expired:uiText('Истекло') };
 export type AlertInput = {
   instrument:Instrument; interval:Interval; target?:Target; price:number; condition:keyof typeof conditions;
   frequency:keyof typeof frequencies; name:string; message:string; desktop:boolean;
@@ -29,17 +30,17 @@ export function validateAlert(input:AlertInput, now:number):AlertInput {
   const {instrument,interval,price,condition,frequency,name,message,desktop,sound,volume,expires}=input;
   if(input.target!==undefined)validateTarget(input.target);
   if(!Object.hasOwn(choices(input.target?.kind),condition)||condition==='position'&&frequency!=='once')
-    throw Error('Условие недоступно для этого объекта.');
+    throw Error(uiText('Условие недоступно для этого объекта.'));
   const [source,symbol] = instrument.split(':');
   if (!SOURCES.some(s=>s===source) || !isSpotSymbol(symbol) || instrument!==source+':'+symbol ||
       !isInterval(interval) || !Object.hasOwn(conditions,condition) || typeof condition!=='string' ||
       !Object.hasOwn(frequencies,frequency) || typeof frequency!=='string' ||
       typeof name!=='string' || name.length>80 || typeof message!=='string' || message.length>400 ||
       typeof desktop!=='boolean' || !['off','pulse','bell','custom'].includes(sound) ||
-      !Number.isInteger(volume) || volume<0 || volume>100) throw Error('Проверьте параметры оповещения.');
-  if (!Number.isFinite(price) || price<=0) throw Error('Цена должна быть больше нуля.');
+      !Number.isInteger(volume) || volume<0 || volume>100) throw Error(uiText('Проверьте параметры оповещения.'));
+  if (!Number.isFinite(price) || price<=0) throw Error(uiText('Цена должна быть больше нуля.'));
   if (expires!==null && (!Number.isSafeInteger(expires) || expires<=now || expires>8640000000000000))
-    throw Error('Укажите будущую дату завершения.');
+    throw Error(uiText('Укажите будущую дату завершения.'));
   return {instrument,interval,...(input.target?{target:input.target}:{}),price:input.target?.anchors[0].value??price,condition,frequency,name:name.trim(),message:message.trim(),desktop,sound,volume,expires};
 }
 
@@ -77,7 +78,7 @@ export function reviseAlert(input:AlertInput,now:number,old?:PriceAlert):PriceAl
 }
 
 export function rearm(a:PriceAlert,now:number):PriceAlert {
-  if(a.detached)throw Error('Объект удалён. Сначала восстановите его.');
+  if(a.detached)throw Error(uiText('Объект удалён. Сначала восстановите его.'));
   validateAlert(a,now);
   return {...a,armed:now,status:'active',entered:a.status==='paused'?a.entered:undefined,previous:undefined,seen:undefined,sequence:undefined,firedBar:undefined};
 }

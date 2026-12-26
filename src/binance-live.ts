@@ -1,4 +1,4 @@
-import { bucketStart, readBar } from './data.ts';
+import { bucketStart, readBar } from './candles.ts';
 import { shiftBucket, type Bar, type Interval, type SymbolName } from './model.ts';
 
 export type KlineUpdate = { bar: Bar; eventTime: number; lastTrade: number; trades: number; closed: boolean };

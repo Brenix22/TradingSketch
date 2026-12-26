@@ -1,7 +1,8 @@
+import { marketLabel } from './localized-market.mts';
 import { registerOverlay, type Chart, type KLineData } from 'klinecharts';
 import { CHART_FONT } from './appearance.mts';
 import { quoteTextColor } from './chart-colors.mts';
-import { instrumentParts, marketLabel, type Instrument } from './model.ts';
+import { instrumentParts, type Instrument } from './model.ts';
 
 const badge = 'analogue-current-symbol';
 

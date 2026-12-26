@@ -4,6 +4,7 @@ import { AlertStore } from './alert-store.ts';
 import { monitor } from './alert-feed.ts';
 import { feedKey, type AlertEvent, type Command, type Snapshot, type Trigger } from './alerts.ts';
 import { SOURCE_LABELS, type DrawingBatch,type Instrument,type Source } from './model.ts';
+import { appLocale, translate } from './i18n.ts';
 
 export function startAlerts(win:BrowserWindow) {
   const store=new AlertStore(join(app.getPath('userData'),'alerts.sqlite'));
@@ -33,11 +34,14 @@ export function startAlerts(win:BrowserWindow) {
     if (!enabled) { tray?.destroy(); tray=undefined; return; }
     if (tray) return;
     tray=new Tray(join(__dirname,'../ui/icon.png'));
-    tray.setToolTip('Market Lens · Оповещения');
     tray.on('click',show);
-    tray.setContextMenu(Menu.buildFromTemplate([
-      {label:'Открыть Market Lens',click:show},
-      {label:'Выйти из Market Lens',click:()=>{exiting=true;show();win.close();}}
+    refreshTrayLabels();
+  }
+  function refreshTrayLabels() {
+    tray?.setToolTip(translate('Market Lens · Оповещения'));
+    tray?.setContextMenu(Menu.buildFromTemplate([
+      {label:translate('Открыть Market Lens'),click:show},
+      {label:translate('Выйти из Market Lens'),click:()=>{exiting=true;show();win.close();}}
     ]));
   }
   try { updateTray(store.pref('tray')==='true'); } catch { warning='Не удалось создать значок в трее.'; }
@@ -54,11 +58,12 @@ export function startAlerts(win:BrowserWindow) {
   function notify(e:Trigger) {
     if (!Notification.isSupported()) return failure();
     const [feed,symbol]=e.instrument.split(':');
-    const time=new Date(e.time).toLocaleTimeString('ru-RU');
-    const label=e.direction==='up'?'вверх':'вниз';
+    const time=new Date(e.time).toLocaleTimeString(appLocale);
+    const label=translate(e.direction==='up'?'вверх':'вниз');
+    const price=translate('Цена');
     try {
-      const n=new Notification({title:'Market Lens · '+symbol+' · '+(e.name||'Цена'),
-        body:SOURCE_LABELS[feed as Source]+' · '+time+'\n'+(e.detail??('Пересечение '+label+' '+e.price))+' · Цена '+e.actual+(e.message?'\n'+e.message:''),
+      const n=new Notification({title:'Market Lens · '+symbol+' · '+(e.name||price),
+        body:translate(SOURCE_LABELS[feed as Source])+' · '+time+'\n'+(e.detail??(translate('Пересечение')+' '+label+' '+e.price))+' · '+price+' '+e.actual+(e.message?'\n'+e.message:''),
         silent:true});
       notices.add(n);
       n.once('show',()=>{shown=Date.now();sync();});
@@ -113,12 +118,12 @@ export function startAlerts(win:BrowserWindow) {
       reconcile();
     }
     const result:Snapshot={alerts:[...store.items.values()],log:store.history(),feeds:Object.fromEntries(status),shown,
-      custom:store.pref('sound'),tray:!!tray,native:Notification.isSupported(),warning};
+      custom:store.pref('sound'),tray:!!tray,native:Notification.isSupported(),warning:translate(warning)};
     return result;
   };
   function updateDrawings(market:Instrument,batch:DrawingBatch) {
     try{if(store.updateDrawings(market,batch)){reconcile();sync();}}
     catch{warning='Ошибка обновления привязки оповещения к рисунку.';sync();}
   }
-  return {run,updateDrawings};
+  return {run,updateDrawings,refreshTrayLabels};
 }

@@ -3,8 +3,11 @@ import {
 } from './model.ts';
 import { calculatePosition, DEFAULT_POSITION_STYLE, isPositionKind, type PositionMark, type PositionSpec } from './position.ts';
 import { initialExtent, initialFib, noteSettings, noteStyle, zoneSettings } from './drawing-settings.ts';
+import { addedDrawings, drawingGroups, isAddedDrawing, type AddedDrawing, type DrawingGroup } from './drawing-catalog.ts';
+import { extraDrawingFigures, type DrawingSeries } from './drawing-geometry.ts';
+import { translate, wording, appLocale } from './i18n.ts';
 
-const symbols: Record<DrawingKind, { label: string; glyph: string; filled?: boolean }> = {
+const symbols: Record<Exclude<DrawingKind, AddedDrawing>, { label: string; glyph: string; filled?: boolean }> = {
   fibRetracement: { label: 'Коррекция по Фибоначчи', glyph: '≡' },
   fibExtension: { label: 'Расширение по Фибоначчи на основе тренда', glyph: '☷' },
   horizontalRay: { label: 'Горизонтальный луч', glyph: '⊸' },
@@ -23,7 +26,20 @@ const symbols: Record<DrawingKind, { label: string; glyph: string; filled?: bool
   note: { label: 'Текст', glyph: 'T' }
 };
 
-export const DRAWING_TOOLS = TOOLS.map(id => ({ id, anchors: DRAWING_ANCHORS[id], ...symbols[id] }));
+function existingGroup(kind: keyof typeof symbols): DrawingGroup {
+  if (kind.startsWith('fib')) return 'fib';
+  if (isPositionKind(kind)) return 'measure';
+  if (kind === 'note') return 'notes';
+  if (['path','marker','arrow','zone'].includes(kind)) return 'shapes';
+  return 'lines';
+}
+
+export const DRAWING_TOOLS = (Object.keys(drawingGroups) as DrawingGroup[]).flatMap(group => TOOLS.flatMap(id => {
+  const tool = isAddedDrawing(id)
+    ? { label: wording(addedDrawings[id][1],addedDrawings[id][2]), glyph: '·', group: addedDrawings[id][3], filled: false }
+    : { ...symbols[id], label:translate(symbols[id].label), group: existingGroup(id) };
+  return tool.group === group ? [{ id, anchors: DRAWING_ANCHORS[id], ...tool }] : [];
+}));
 export const FAVORITE_TOOLS: readonly DrawingKind[] = TOOLS.filter(id => id !== 'note' && !isPositionKind(id));
 
 type Point = { x: number; y: number };
@@ -61,18 +77,19 @@ const caption = (text: string, x: number, y: number): Figure =>
   ({ type: 'text', attrs: { text, x, y, baseline: 'bottom' },
     styles: { backgroundColor:'transparent', paddingLeft:0, paddingRight:0, paddingTop:0, paddingBottom:0 } });
 
-const priceText = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 8 });
-const axisPrices = new Map<number,Intl.NumberFormat>();
-export function drawingAxisPrice(value:number,precision:number):string {
-  let formatter=axisPrices.get(precision);
+const priceText = new Intl.NumberFormat(appLocale, { maximumFractionDigits: 8 });
+const axisPrices = new Map<string,Intl.NumberFormat>();
+export function drawingAxisPrice(value:number,precision:number,locale=appLocale):string {
+  const key=locale+':'+precision;
+  let formatter=axisPrices.get(key);
   if(!formatter){
-    formatter=new Intl.NumberFormat('ru-RU',{minimumFractionDigits:precision,maximumFractionDigits:precision});
-    axisPrices.set(precision,formatter);
+    formatter=new Intl.NumberFormat(locale,{minimumFractionDigits:precision,maximumFractionDigits:precision});
+    axisPrices.set(key,formatter);
   }
   return formatter.format(value);
 }
-const valueText = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
-const positionPercent = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 });
+const valueText = new Intl.NumberFormat(appLocale, { maximumFractionDigits: 2 });
+const positionPercent = new Intl.NumberFormat(appLocale, { maximumFractionDigits: 3 });
 
 // Each key identifies which of the two original anchors supplies its x and y.
 // Moving an edge therefore changes exactly one coordinate, even for a reversed drawing.
@@ -251,7 +268,7 @@ function positionFigures(kind: PositionKind, coordinates: readonly Point[], boun
     const move = Math.abs(value-entryPrice);
     const ticks = Math.round(move/options.spec.tickSize);
     return `${name}: ${priceText.format(move)} (${positionPercent.format(move/entryPrice*100)}%) ${priceText.format(ticks)}` +
-      (balance === undefined ? '' : `, Количество: ${valueText.format(balance)}`);
+      (balance === undefined ? '' : `, ${translate('Количество')}: ${valueText.format(balance)}`);
   };
   const clamp = (y: number) => Math.max(badgeHeight/2,Math.min(bounds.height-badgeHeight/2,y));
   const [entryPrice,stopPrice,targetPrice] = options.anchors.map(anchor => anchor.value);
@@ -261,16 +278,16 @@ function positionFigures(kind: PositionKind, coordinates: readonly Point[], boun
   } catch { /* During a drag the handle can briefly enter an invalid position. */ }
   if ([entryPrice,stopPrice,targetPrice].every(value => Number.isFinite(value) && value > 0)) {
     const { accountBalance } = options.settings;
-    figures.push(label(levelText('Стоп',stopPrice,entryPrice,summary && accountBalance-summary.monetaryRisk),clamp(stop.y+Math.sign(stop.y-entry.y)*(badgeHeight/2+5)),red));
-    figures.push(label(levelText('Цель',targetPrice,entryPrice,summary && accountBalance+summary.netProfit),clamp(target.y+Math.sign(target.y-entry.y)*(badgeHeight/2+5)),green));
+    figures.push(label(levelText(translate('Стоп'),stopPrice,entryPrice,summary && accountBalance-summary.monetaryRisk),clamp(stop.y+Math.sign(stop.y-entry.y)*(badgeHeight/2+5)),red));
+    figures.push(label(levelText(translate('Цель'),targetPrice,entryPrice,summary && accountBalance+summary.netProfit),clamp(target.y+Math.sign(target.y-entry.y)*(badgeHeight/2+5)),green));
   }
   if (summary) {
     const pnl = snapshot && (snapshot.value-entryPrice)*(kind === 'longPosition' ? 1 : -1);
     const badge = pnl === undefined ? DEFAULT_POSITION_STYLE.stroke : pnl < 0 ? red : green;
-    const status = pnl === undefined ? `Ожидает входа: ${priceText.format(entryPrice)}`
-      : `${snapshot?.state === 'open' ? 'Откр. поз.' : 'Закр. поз.'} ПР/УБ: ${priceText.format(pnl)}`;
-    const result = `${status}, Кол-во: ${priceText.format(summary.quantity)}`;
-    const ratio = `Соотношение риск/прибыль: ${valueText.format(summary.rewardToRisk)}`;
+    const status = pnl === undefined ? `${translate('Ожидает входа')}: ${priceText.format(entryPrice)}`
+      : `${translate(snapshot?.state === 'open' ? 'Откр. поз.' : 'Закр. поз.')} ${translate('ПР/УБ')}: ${priceText.format(pnl)}`;
+    const result = `${status}, ${translate('Кол-во')}: ${priceText.format(summary.quantity)}`;
+    const ratio = `${translate('Соотношение риск/прибыль')}: ${valueText.format(summary.rewardToRisk)}`;
     const width = Math.max(labelWidth(result),labelWidth(ratio));
     const center = centerLabel(width);
     const rowHeight = style.fontSize+1;
@@ -342,7 +359,7 @@ function fibFigures(kind: DrawingKind, points: readonly Point[], width: number, 
   return figures;
 }
 
-function geometry(kind: Exclude<DrawingKind, PositionKind>, coordinates: readonly Point[], bounds: Bounds, style?: DrawingStyle): Figure[] {
+function geometry(kind: Exclude<DrawingKind, PositionKind | AddedDrawing>, coordinates: readonly Point[], bounds: Bounds, style?: DrawingStyle): Figure[] {
   const [first, second, third] = coordinates;
   if (!first) return [];
   switch (kind) {
@@ -379,15 +396,41 @@ function geometry(kind: Exclude<DrawingKind, PositionKind>, coordinates: readonl
 }
 
 export function drawingFigures(kind: DrawingKind, coordinates: readonly Point[], bounds: Bounds, text = '', position?: PositionFigureOptions,
-  style?: DrawingStyle, editing = false, selected = false): Figure[] {
+  style?: DrawingStyle, editing = false, selected = false, anchors?: readonly Anchor[], series?: DrawingSeries): Figure[] {
   if (isPositionKind(kind)) return positionFigures(kind, coordinates, bounds, text, position);
   if (kind === 'zone') return coordinates.length >= 2 ? zoneFigures(coordinates[0],coordinates[1],bounds,text,style,editing) : [];
   const first = coordinates[0];
   if (kind === 'note') return first && text && !editing ? noteFigures(first,text,style ?? noteStyle,selected) : [];
-  const figures = geometry(kind, coordinates, bounds, style);
+  if (kind === 'chartTable' && first) return tableFigures(first,text,style);
+  const figures = isAddedDrawing(kind) ? extraDrawingFigures(kind, coordinates, bounds, style, anchors, series) : geometry(kind, coordinates, bounds, style);
   if (kind === 'level' && first && text) {
     text.split(/\r?\n/).forEach((row,i) => figures.push({ type:'text', attrs:{text:row,x:first.x+4,y:first.y+4+i*((style?.fontSize ?? 12)+2),baseline:'top'}, styles:{backgroundColor:'transparent'},ignoreEvent:true }));
-  } else if (text && first) figures.push(caption(text, first.x + 5, first.y - 4));
+  } else if (text && first) {
+    const anchor = (kind === 'priceNote' || kind === 'callout') && coordinates[1] || first;
+    figures.push(caption(text, anchor.x + 5, anchor.y - 4));
+  }
+  return figures;
+}
+
+function tableFigures(point: Point, text: string, style?: DrawingStyle): Figure[] {
+  const rows = text ? text.split(/\r?\n/,24).map(row=>row.split(/\t|\|/,8).map(cell=>cell.trim())) :
+    [[translate('Заголовок'),translate('Значение')]];
+  const columns = Math.max(...rows.map(row=>row.length));
+  const height = (style?.fontSize ?? 12)+10;
+  const width = Math.min(140,Math.max(76,...rows.flatMap(row=>row.map(cell=>cell.length*7+12))));
+  const figures: Figure[] = [];
+  rows.forEach((row,i)=>{
+    for (let j=0;j<columns;j++) {
+      const x = point.x+j*width, y = point.y+i*height;
+      figures.push({type:'rect',attrs:{x,y,width,height}});
+      const value = row[j];
+      if (value) {
+        const capacity = Math.floor((width-12)/((style?.fontSize ?? 12)*.59));
+        const shortened = value.length>capacity ? value.slice(0,Math.max(1,capacity-1))+'…' : value;
+        figures.push(caption(shortened,x+5,y+height-5));
+      }
+    }
+  });
   return figures;
 }
 

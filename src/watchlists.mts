@@ -1,8 +1,12 @@
+import { SOURCE_LABELS } from './localized-market.mts';
+import { translate as uiText, localizedMarkup as uiMarkup, phrase as uiPhrase } from './i18n.ts';
+import { preferences } from './preferences.ts';
 import { instrumentLabel } from './chart-controls.mts';
-import { SOURCE_LABELS, instrumentParts, isKnownSymbol, type Instrument } from './model.ts';
+import {  instrumentParts, type Instrument } from './model.ts';
 import { mountWatchlistMenu } from './watchlist-menu.mts';
 
-type WatchlistPreferences = { order: Instrument[][]; visible: Instrument[] };
+import { readList, moveWatchlistSymbol, isWatchInstrument, type Section, type ListState, type DropPosition } from './watchlist-model.ts';
+export * from './watchlist-model.ts';
 const key = 'watchlist-membership';
 const displayKey = 'watchlist-display';
 const quoteColumns = ['price','change','percent'] as const;
@@ -12,7 +16,7 @@ const defaultDisplay: DisplayPreferences = {columns: quoteColumns, compact: true
 
 function readDisplay(): DisplayPreferences {
   try {
-    const saved = JSON.parse(localStorage.getItem(displayKey) ?? 'null');
+    const saved = JSON.parse(preferences.getItem(displayKey) ?? 'null');
     if (Array.isArray(saved?.columns) && typeof saved.compact === 'boolean') {
       return {columns: quoteColumns.filter(column => saved.columns.includes(column)), compact: saved.compact};
     }
@@ -20,90 +24,7 @@ function readDisplay(): DisplayPreferences {
   return defaultDisplay;
 }
 
-export function isWatchInstrument(value: unknown): value is Instrument {
-  if (typeof value !== 'string') return false;
-  try { instrumentParts(value as Instrument); return true; }
-  catch { return false; }
-}
-
-function restoreInstrument(value: unknown): Instrument | undefined {
-  if (isKnownSymbol(value)) return `binance:${value}`;
-  if (isWatchInstrument(value)) return value;
-}
-
-function knownIn(saved: unknown, instruments: readonly Instrument[]): Instrument[] {
-  if (!Array.isArray(saved)) return [];
-  return [...new Set(saved.map(restoreInstrument).filter((item): item is Instrument => item !== undefined && instruments.includes(item)))];
-}
-
-export function normalizeWatchlist(groups: readonly (readonly Instrument[])[], raw: unknown): WatchlistPreferences {
-  const saved = raw && typeof raw === 'object' ? raw as { order?: unknown; visible?: unknown } : undefined;
-  const order = Array.isArray(saved?.order) ? saved.order : [];
-  const symbols = groups.flat();
-  return {
-    order: groups.map((group, index) => [...new Set([...knownIn(order[index], group), ...group])]),
-    visible: Array.isArray(saved?.visible) ? knownIn(saved.visible, symbols) : symbols
-  };
-}
-
-export type Section = { id: string; name: string; symbols: Instrument[]; collapsed?: true };
-export type ListState = { sections: Section[]; visible: Instrument[] };
 export type WatchCatalog = { searchCatalog: () => Promise<readonly Instrument[]>; rowFor: (instrument: Instrument) => HTMLButtonElement };
-type DropPosition = { section: string; anchor?: Instrument; after?: boolean };
-
-export function moveWatchlistSymbol(state: ListState, symbol: Instrument, drop: DropPosition,
-  displayed?: ReadonlyMap<string, readonly Instrument[]>): ListState {
-  const visible = new Set(state.visible);
-  const origin = state.sections.find(section => section.symbols.includes(symbol));
-  const destination = state.sections.find(section => section.id === drop.section);
-  if (!origin || !destination || !visible.has(symbol) || drop.anchor === symbol ||
-      (drop.anchor && (!visible.has(drop.anchor) || !destination.symbols.includes(drop.anchor)))) return state;
-
-  const sections = state.sections.map(section => {
-    // A manual drop leaves sort mode. Preserve the displayed order while retaining hidden rows.
-    const shown = displayed?.get(section.id);
-    const visibleInSection = new Set(section.symbols.filter(item => visible.has(item)));
-    const sorted = shown && shown.length === visibleInSection.size && new Set(shown).size === shown.length &&
-      shown.every(item => visibleInSection.has(item)) ? shown : undefined;
-    let index = 0;
-    const symbols = section.symbols.map(item => sorted && visible.has(item) ? sorted[index++] : item).filter(item => item !== symbol);
-    if (section === destination) {
-      const at = drop.anchor ? symbols.indexOf(drop.anchor) + Number(Boolean(drop.after)) : symbols.length;
-      symbols.splice(at, 0, symbol);
-    }
-    return { ...section, symbols };
-  });
-  const changed = sections.some((section, index) => {
-    const previous = state.sections[index].symbols;
-    return section.symbols.length !== previous.length || section.symbols.some((item, position) => item !== previous[position]);
-  });
-  return changed ? { ...state, sections } : state;
-}
-
-export function readList(defaults: Section[], raw: unknown): ListState {
-  if (raw && typeof raw === 'object' && 'sections' in raw && Array.isArray(raw.sections)) {
-    const seen = new Set<Instrument>();
-    const ids = new Set<string>();
-    const sections: Section[] = [];
-    for (const item of raw.sections) {
-      if (!item || typeof item.id !== 'string' || ids.has(item.id) || typeof item.name !== 'string' || !item.name.trim() || !Array.isArray(item.symbols)) continue;
-      ids.add(item.id);
-      const symbols: Instrument[] = [];
-      for (const value of item.symbols) {
-        const instrument = restoreInstrument(value);
-        if (!instrument || seen.has(instrument)) continue;
-        seen.add(instrument); symbols.push(instrument);
-      }
-      const section: Section = { id: item.id, name: item.name.trim().slice(0, 80), symbols };
-      if (item.collapsed === true) section.collapsed = true;
-      sections.push(section);
-    }
-    return { sections, visible: 'visible' in raw && Array.isArray(raw.visible) ? knownIn(raw.visible, [...seen]) : [...seen] };
-  }
-  const previous = normalizeWatchlist(defaults.map(group => group.symbols), raw);
-  return { sections: defaults.map((group,i) => ({ ...group, symbols: previous.order[i] })), visible: previous.visible };
-}
-
 export function mountWatchlist(groups: Map<HTMLDetailsElement, HTMLButtonElement[]>, onApply: () => void, catalog: WatchCatalog) {
   const edit = document.querySelector<HTMLButtonElement>('#watchlist-edit')!;
   const empty = document.querySelector<HTMLElement>('#watchlist-empty')!;
@@ -121,7 +42,7 @@ export function mountWatchlist(groups: Map<HTMLDetailsElement, HTMLButtonElement
     symbols: rows.map(row => row.dataset.instrument).filter(isWatchInstrument)
   }));
   let raw: unknown;
-  try { raw = JSON.parse(localStorage.getItem(key) ?? 'null'); } catch { /* Use the default symbols. */ }
+  try { raw = JSON.parse(preferences.getItem(key) ?? 'null'); } catch { /* Use the default symbols. */ }
   let saved = readList(defaults, raw);
   let draft = structuredClone(saved);
 
@@ -137,11 +58,11 @@ export function mountWatchlist(groups: Map<HTMLDetailsElement, HTMLButtonElement
         if (!groups.has(group) || group.open === !section.collapsed) return;
         if (group.open) delete section.collapsed;
         else section.collapsed = true;
-        localStorage.setItem(key, JSON.stringify(saved));
+        preferences.setItem(key, JSON.stringify(saved));
       });
       const heading = document.createElement('summary');
       heading.textContent = section.name;
-      heading.title = 'Меню раздела: правая кнопка мыши или Shift+F10';
+      heading.title = uiText('Меню раздела: правая кнопка мыши или Shift+F10');
       group.append(heading);
       const rows = section.symbols.filter(symbol => saved.visible.includes(symbol)).map(symbol => {
         const row = catalog.rowFor(symbol);
@@ -157,7 +78,7 @@ export function mountWatchlist(groups: Map<HTMLDetailsElement, HTMLButtonElement
   }
   applyPreferences();
   function commit(next: ListState) {
-    localStorage.setItem(key, JSON.stringify(next));
+    preferences.setItem(key, JSON.stringify(next));
     saved = next;
     applyPreferences();
     onApply();
@@ -236,7 +157,7 @@ export function mountWatchlist(groups: Map<HTMLDetailsElement, HTMLButtonElement
   const dialog = document.createElement('dialog');
   dialog.id = 'watchlist-dialog';
   dialog.setAttribute('aria-labelledby', 'watchlist-editor-title');
-  dialog.innerHTML = `<form id="watchlist-form">
+  dialog.innerHTML = uiMarkup(`<form id="watchlist-form">
       <header><h2 id="watchlist-editor-title">Настроить список котировок</h2>
         <button type="button" aria-label="Закрыть настройки списка котировок">×</button></header>
       <div class="settings-scroll">
@@ -250,7 +171,7 @@ export function mountWatchlist(groups: Map<HTMLDetailsElement, HTMLButtonElement
       </fieldset>
       <div id="watchlist-editor"></div></div>
       <div class="dialog-actions"><button type="button" id="watchlist-reset">Сбросить</button><button type="button" id="watchlist-cancel">Отмена</button><button class="dialog-save" type="submit">Применить</button></div>
-    </form>`;
+    </form>`);
   document.body.append(dialog);
   const editor = dialog.querySelector<HTMLElement>('#watchlist-editor')!;
   const columns = [...dialog.querySelectorAll<HTMLInputElement>('input[name=columns]')];
@@ -286,7 +207,7 @@ export function mountWatchlist(groups: Map<HTMLDetailsElement, HTMLButtonElement
           button.type = 'button';
           button.dataset.offset = String(offset);
           button.textContent = offset < 0 ? '↑' : '↓';
-          button.setAttribute('aria-label', `Переместить ${symbol} · ${SOURCE_LABELS[feed]} ${offset < 0 ? 'выше' : 'ниже'}`);
+          button.setAttribute('aria-label', uiPhrase`Переместить ${symbol} · ${SOURCE_LABELS[feed]} ${offset < 0 ? uiText('выше') : uiText('ниже')}`);
           const target = rowIndex + offset;
           button.disabled = target < 0 || target >= symbols.length;
           button.addEventListener('click', () => {
@@ -325,7 +246,7 @@ export function mountWatchlist(groups: Map<HTMLDetailsElement, HTMLButtonElement
   dialog.querySelector('form')!.addEventListener('submit', event => {
     event.preventDefault();
     display = {columns: quoteColumns.filter(column => columns.some(input => input.value === column && input.checked)), compact: format.value === 'compact'};
-    localStorage.setItem(displayKey,JSON.stringify(display));
+    preferences.setItem(displayKey,JSON.stringify(display));
     applyDisplay();
     commit(draft);
     dialog.close();

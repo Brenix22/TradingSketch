@@ -9,10 +9,6 @@
   white-space: nowrap;
 }
 
-#position-tools { display: flex; align-items: center; gap: 3px; flex: none; }
-#position-tools [data-tool] { font-size: 16px; min-width: 32px; line-height: 1; }
-#position-tools [data-tool="longPosition"] { color: var(--green, #64c4a7); }
-#position-tools [data-tool="shortPosition"] { color: var(--red, #df827a); }
 #position-place-exact { padding-inline: 7px; color: var(--accent); white-space: nowrap; }
 .position-placement {
   position: absolute;
@@ -110,7 +106,6 @@
 
 @media (max-width: 620px) {
   .drawing-style-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #position-tools [data-tool] { min-width: 38px; min-height: 36px; }
   #position-place-exact { font-size: 11px; }
   #object-dialog input, #object-dialog select, #object-dialog button { min-block-size: 40px; }
   .indicator-row { grid-template-columns: repeat(4, minmax(0,1fr)); }

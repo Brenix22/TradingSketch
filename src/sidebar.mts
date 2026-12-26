@@ -1,3 +1,5 @@
+import { translate as uiText, phrase as uiPhrase } from './i18n.ts';
+import { preferences } from './preferences.ts';
 export function mountSidebar(workspace: HTMLElement) {
   const tabs = [...workspace.querySelectorAll<HTMLButtonElement>('.sidebar-tabs [role="tab"]')];
   const divider = workspace.querySelector<HTMLElement>('#sidebar-divider')!;
@@ -17,13 +19,13 @@ export function mountSidebar(workspace: HTMLElement) {
   const defaultWidth = 280;
   const maxWidth = 520;
   const minChartWidth = 440;
-  const savedWidth = Number(localStorage.getItem(widthKey));
+  const savedWidth = Number(preferences.getItem(widthKey));
   let preferredWidth = savedWidth > 0 && Number.isFinite(savedWidth) ? savedWidth : defaultWidth;
   let visibleWidth = preferredWidth;
   let drag: { id: number; startX: number; startWidth: number } | undefined;
-  let desktopVisible = localStorage.getItem(visibilityKey) !== 'false';
+  let desktopVisible = preferences.getItem(visibilityKey) !== 'false';
   let drawerVisible = false;
-  let activeTab = tabs.find(tab => tab.id === localStorage.getItem(panelKey)) ?? tabs[0];
+  let activeTab = tabs.find(tab => tab.id === preferences.getItem(panelKey)) ?? tabs[0];
   const isVisible = () => compact.matches ? drawerVisible : desktopVisible;
 
   function renderVisibility(): void {
@@ -31,8 +33,8 @@ export function mountSidebar(workspace: HTMLElement) {
     const modal = compact.matches && visible;
     workspace.dataset.sidebarVisible = String(visible);
     toggle.setAttribute('aria-expanded', String(visible));
-    toggle.setAttribute('aria-label', visible ? 'Скрыть боковую панель' : 'Показать боковую панель');
-    toggle.title = visible ? 'Скрыть боковую панель' : 'Показать боковую панель';
+    toggle.setAttribute('aria-label', visible ? uiText('Скрыть боковую панель') : uiText('Показать боковую панель'));
+    toggle.title = visible ? uiText('Скрыть боковую панель') : uiText('Показать боковую панель');
     sidebar.inert = compact.matches && !visible;
     main.inert = modal;
     header.inert = modal;
@@ -60,7 +62,7 @@ export function mountSidebar(workspace: HTMLElement) {
     if (compact.matches) drawerVisible = visible;
     else {
       desktopVisible = visible;
-      localStorage.setItem(visibilityKey, String(visible));
+      preferences.setItem(visibilityKey, String(visible));
     }
     renderVisibility();
     if (openingDesktop && !drag) render(preferredWidth);
@@ -98,7 +100,7 @@ export function mountSidebar(workspace: HTMLElement) {
   function selectPanel(tab: HTMLButtonElement): void {
     if (tab === activeTab) return;
     activeTab = tab;
-    localStorage.setItem(panelKey, tab.id);
+    preferences.setItem(panelKey, tab.id);
   }
 
   for (const [index, tab] of tabs.entries()) {
@@ -130,12 +132,12 @@ export function mountSidebar(workspace: HTMLElement) {
     divider.setAttribute('aria-valuemin', String(minWidth));
     divider.setAttribute('aria-valuemax', String(max));
     divider.setAttribute('aria-valuenow', String(visibleWidth));
-    divider.setAttribute('aria-valuetext', `${visibleWidth} пикс.`);
+    divider.setAttribute('aria-valuetext', uiPhrase`${visibleWidth} пикс.`);
   }
 
   function saveWidth(): void {
     preferredWidth = visibleWidth;
-    localStorage.setItem(widthKey, String(preferredWidth));
+    preferences.setItem(widthKey, String(preferredWidth));
   }
 
   divider.addEventListener('pointerdown', event => {

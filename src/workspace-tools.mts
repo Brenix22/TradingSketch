@@ -1,10 +1,18 @@
+import { preferences } from './preferences.ts';
 import { supportsAlert } from './drawing-alert.ts';
-import { ChartDrawings } from './drawings.mts';
+import { ChartDrawings, drawingSeries } from './drawings.mts';
 import { mountDrawingSaves } from './drawing-save.mts';
 import { mountRuler } from './chart-ruler.mts';
 import { pricePane, pricePlotOffset, type DrawingSnap } from './drawing-magnet.mts';
 import { DRAWING_TOOLS, FAVORITE_TOOLS, drawingFigures, intersectsDrawing } from './drawing-tools.ts';
-import { DEFAULT_DRAWING_STYLE, type Drawing, type DrawingCloseApi, type DrawingKind, type Instrument, type Interval, type MarketApi } from './model.ts';
+import { addedDrawings, drawingGroups, isAddedDrawing, type DrawingGroup } from './drawing-catalog.ts';
+import { readGroupTools, toolGroup, toolSection } from './drawing-groups.ts';
+import { isAttachmentDrawing } from './drawing-attachment.ts';
+import { chooseDrawingImage, choosePublication } from './chart-attachments.mts';
+import { copyPrice } from './clipboard.ts';
+import { translate, translate as uiText, phrase as uiPhrase } from './i18n.ts';
+import { drawingUsesSeries } from './drawing-geometry.ts';
+import { DEFAULT_DRAWING_STYLE, isFreehand, isMultiPointDrawing, type Drawing, type DrawingCloseApi, type DrawingKind, type Instrument, type Interval, type DrawingStoreApi } from './model.ts';
 import { mountDrawingProperties } from './drawing-properties.mts';
 import { lastStyle, mountTemplates } from './drawing-templates.mts';
 import { mountSelectionBar } from './selection-bar.mts';
@@ -28,7 +36,7 @@ const arrowDirections = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -
 
 function initialFavorites(): Set<DrawingKind> {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem('drawing-favorites') ?? 'null');
+    const saved: unknown = JSON.parse(preferences.getItem('drawing-favorites') ?? 'null');
     if (Array.isArray(saved)) return new Set(saved.filter(value => tools.has(value)));
   } catch { /* Recover preferences by using the default tools. */ }
   return new Set(['longPosition', 'shortPosition', 'horizontalRay', 'level', 'parallelChannel', 'zone', ...FAVORITE_TOOLS]);
@@ -36,7 +44,7 @@ function initialFavorites(): Set<DrawingKind> {
 
 export function mountDrawingWorkspace(
   chart: Chart,
-  api: MarketApi,
+  api: DrawingStoreApi,
   closeApi: DrawingCloseApi,
   canDraw: () => boolean,
   report: (error: unknown) => void,
@@ -54,7 +62,17 @@ export function mountDrawingWorkspace(
   const favorites = initialFavorites();
   const toolbar = get('object-toolbar');
   const toolMenu = get('tools-menu');
+  const toolSearch = get<HTMLInputElement>('tool-search');
   const menuButton = get<HTMLButtonElement>('tools-menu-button');
+  const drawingOptions = get('drawing-options-menu');
+  const optionsButton = document.querySelector<HTMLButtonElement>('.rail-options-button')!;
+  const toolGroups = document.createElement('div');
+  toolGroups.id = 'tool-groups';
+  document.querySelector('.rail-spacer')!.before(toolGroups);
+  const groupButtons = new Map<DrawingGroup,{ primary:HTMLButtonElement; list:HTMLButtonElement }>();
+  const lastTools = readGroupTools(preferences.getItem('drawing-group-tools'));
+  let openGroup: DrawingGroup | undefined;
+  let lastMenuTrigger = optionsButton;
   const snap = get<HTMLSelectElement>('drawing-snap');
   const rulerButton = get<HTMLButtonElement>('ruler-tool');
   const visibility = get<HTMLButtonElement>('drawing-visibility');
@@ -70,7 +88,7 @@ export function mountDrawingWorkspace(
         position.clientY < plot.top || position.clientY >= plot.bottom) {
       event.preventDefault();
       event.stopImmediatePropagation();
-    } else if (activeTool === 'marker' && 'button' in event && event.button === 0) {
+    } else if (isFreehand(activeTool) && ('touches' in event ? event.touches.length === 1 : event.button === 0)) {
       drawings.startMarkerStroke();
     }
   }
@@ -86,8 +104,8 @@ export function mountDrawingWorkspace(
   noteSize.id = 'object-note-size';
   noteSize.type = 'number';
   noteSize.min = '8'; noteSize.max = '30'; noteSize.step = '1';
-  noteSize.setAttribute('aria-label','Размер текста');
-  noteSize.title = 'Размер текста';
+  noteSize.setAttribute('aria-label',uiText('Размер текста'));
+  noteSize.title = uiText('Размер текста');
   noteSize.hidden = true;
   get('edit-object').before(noteSize);
   const lock = get<HTMLButtonElement>('object-lock');
@@ -111,8 +129,8 @@ export function mountDrawingWorkspace(
     } })));
     return input;
   };
-  const rewardInk = positionInk('reward','Цвет зоны прибыли');
-  const riskInk = positionInk('risk','Цвет зоны риска');
+  const rewardInk = positionInk('reward',uiText('Цвет зоны прибыли'));
+  const riskInk = positionInk('risk',uiText('Цвет зоны риска'));
   const closeTemplates = mountTemplates(get<HTMLButtonElement>('object-templates'), () => {
     const item = selected;
     if (!item) return;
@@ -121,14 +139,12 @@ export function mountDrawingWorkspace(
       position: item.position, text: item.kind === 'note' ? undefined : item.text
     }), apply: preset => drawings.update(preset, item.id) };
   });
-  const positionTools = document.createElement('div');
-  positionTools.id = 'position-tools';
-  positionTools.setAttribute('role', 'group');
-  positionTools.setAttribute('aria-label', 'Инструменты расчёта позиции');
-  menuButton.before(positionTools);
   const placeExact = actionButton(openExactPlacement);
   placeExact.id = 'position-place-exact';
   placeExact.hidden = true;
+  const finishTouch = actionButton(() => { if (!drawings.finishDrawing()) drawings.cancel(); });
+  finishTouch.id = 'touch-finish-drawing';
+  finishTouch.hidden = true;
   const placement = document.createElement('p');
   placement.className = 'position-placement';
   placement.setAttribute('role', 'status');
@@ -144,16 +160,17 @@ export function mountDrawingWorkspace(
     });
     chartHost.classList.toggle('drawing', tool !== 'pointer');
     const position = tool !== 'pointer' && isPositionKind(tool);
-    placeExact.hidden = tool === 'pointer' || tool === 'marker';
-    placement.hidden = tool === 'pointer';
+    placeExact.hidden = tool === 'pointer' || isFreehand(tool) || isAttachmentDrawing(tool);
+    placement.hidden = finishTouch.hidden = tool === 'pointer';
+    finishTouch.textContent = isFreehand(tool) || isMultiPointDrawing(tool) ? uiText('Готово') : uiText('Отмена');
     if (tool !== 'pointer') {
-      placeExact.textContent = position ? 'Задать уровни позиции' : 'Задать координаты объекта';
-      placeExact.dataset.label = position ? 'Уровни' : 'Точки';
+      placeExact.textContent = position ? uiText('Задать уровни позиции') : uiText('Задать координаты объекта');
+      placeExact.dataset.label = position ? uiText('Уровни') : uiText('Точки');
       placeExact.title = placeExact.textContent;
-      placement.textContent = tool === 'marker' ? 'Рисуйте, удерживая левую кнопку мыши. Правая кнопка или Esc завершает работу.'
-        : tool === 'note' ? 'Нажмите на график и введите текст.' : position
-        ? 'Укажите вход и конец позиции на графике. Для точных уровней нажмите Enter на графике.'
-        : 'Укажите точки на графике или нажмите Enter для ввода координат.';
+      placement.textContent = isFreehand(tool) ? uiText('Рисуйте, удерживая левую кнопку мыши. Правая кнопка или Esc завершает работу.')
+        : tool === 'note' ? uiText('Нажмите на график и введите текст.') : position
+        ? uiText('Укажите вход и конец позиции на графике. Для точных уровней нажмите Enter на графике.')
+        : uiText('Укажите точки на графике или нажмите Enter для ввода координат.');
     }
   }
 
@@ -164,7 +181,7 @@ export function mountDrawingWorkspace(
     instrument
   });
   function openExactPlacement(): void {
-    if (activeTool === 'pointer' || activeTool === 'marker' || !canDraw()) return;
+    if (activeTool === 'pointer' || isFreehand(activeTool) || isAttachmentDrawing(activeTool) || !canDraw()) return;
     const active = document.activeElement;
     const focus = active instanceof HTMLElement && active !== placeExact && active.checkVisibility() ? active : chartHost;
     const draft = drawings.beginExactPlacement(activeTool);
@@ -181,7 +198,7 @@ export function mountDrawingWorkspace(
     applyDrawings: (instrument, batch) => saves.persist(() => api.applyDrawings(instrument, batch))
   }, setTool, () => {}, chartText.open, report, renderObjects, editObject, {
     defaults: lastStyle, interval, cancelNote: chartText.cancel,
-    rememberStyle: item => localStorage.setItem('drawing-last:' + item.kind, JSON.stringify({ style:item.style, position:item.position })),
+    rememberStyle: item => preferences.setItem('drawing-last:' + item.kind, JSON.stringify({ style:item.style, position:item.position })),
     onHistoryChange: (canUndo, canRedo) => {
       undo.disabled = !canUndo && navigation.order('undo') === undefined;
       redo.disabled = !canRedo && navigation.order('redo') === undefined;
@@ -203,7 +220,7 @@ export function mountDrawingWorkspace(
     ruler.start(positionSpec(instrument()).tickSize);
   }
   rulerButton.querySelector('span')!.innerHTML = actionIcon('ruler');
-  const textTool = toolButton('note','Текст',false);
+  const textTool = toolButton('note',uiText('Текст'),false);
   textTool.id = 'chart-text-tool';
   rulerButton.before(textTool);
   rulerButton.addEventListener('click', () => {
@@ -241,19 +258,21 @@ export function mountDrawingWorkspace(
       if (history === historyQueue && writes === drawings.whenIdle()) return;
     }
   }));
-  for (const kind of ['longPosition', 'shortPosition'] as const) {
-    const definition = tools.get(kind)!;
-    positionTools.append(toolButton(kind, definition.label, false));
-  }
-  positionTools.after(placeExact);
+  toolGroups.after(placeExact,finishTouch);
   const duplicate = actionButton(() => run(drawings.duplicate()));
   duplicate.id = 'duplicate-object';
-  duplicate.textContent = 'Создать копию';
-  get('object-more-menu').append(duplicate);
+  duplicate.textContent = uiText('Создать копию');
+  const copyLink = actionButton(()=>{
+    if (selected?.kind==='chartPublication' && selected.attachment) run(copyPrice(selected.attachment));
+  });
+  copyLink.id = 'copy-publication-link';
+  copyLink.textContent = uiText('Копировать ссылку публикации');
+  copyLink.hidden = true;
+  get('object-more-menu').append(duplicate,copyLink);
 
-  const savedSnap = localStorage.getItem('drawing-snap');
+  const savedSnap = preferences.getItem('drawing-snap');
   const snapIndicator = get('drawing-snap-mode');
-  const snapModeText = { off: 'Выкл.', weak: 'Слаб.', strong: 'Сильн.' };
+  const snapModeText = { off: uiText('Выкл.'), weak: uiText('Слаб.'), strong: uiText('Сильн.') };
 
   function updateSnapIndicator(): void {
     const mode = drawings.magnetMode;
@@ -272,13 +291,13 @@ export function mountDrawingWorkspace(
   updateSnapIndicator();
   snap.addEventListener('change', () => {
     drawings.setSnapMode(snap.value as DrawingSnap);
-    localStorage.setItem('drawing-snap', snap.value);
+    preferences.setItem('drawing-snap', snap.value);
     updateSnapIndicator();
   });
 
   function setDrawingsHidden(hidden: boolean): void {
     drawings.setDrawingsHidden(hidden);
-    const label = hidden ? 'Показать объекты на графике' : 'Скрыть объекты на графике';
+    const label = hidden ? uiText('Показать объекты на графике') : uiText('Скрыть объекты на графике');
     visibility.title = `${label} (Ctrl+Alt+H)`;
     visibility.setAttribute('aria-label', label);
     visibility.setAttribute('aria-pressed', String(hidden));
@@ -286,10 +305,67 @@ export function mountDrawingWorkspace(
   setDrawingsHidden(false);
   visibility.addEventListener('click', () => setDrawingsHidden(!drawings.areDrawingsHidden));
 
-  function beginDrawing(kind: DrawingKind): void {
+  function activateDrawing(kind: DrawingKind,attachment?:string): void {
     if (!canDraw()) return;
     if (drawings.areDrawingsHidden) setDrawingsHidden(false);
-    drawings.draw(kind);
+    const group = toolGroup(kind);
+    if (group && lastTools[group] !== kind) {
+      lastTools[group] = kind;
+      preferences.setItem('drawing-group-tools',JSON.stringify(lastTools));
+      paintGroup(group);
+    }
+    drawings.draw(kind,attachment);
+  }
+
+  function beginDrawing(kind: DrawingKind): void {
+    if (!canDraw()) return;
+    if (!isAttachmentDrawing(kind)) {
+      activateDrawing(kind);
+      return;
+    }
+    const owner=instrument();
+    const choose = kind === 'chartImage' ? chooseDrawingImage : choosePublication;
+    run(choose().then(attachment=>{
+      if (attachment && owner===instrument()) activateDrawing(kind,attachment);
+    }));
+  }
+
+  function paintGroup(group: DrawingGroup) {
+    const controls = groupButtons.get(group);
+    if (!controls) return;
+    const tool = tools.get(lastTools[group])!;
+    const { primary } = controls;
+    primary.dataset.tool = tool.id;
+    primary.innerHTML = toolIcon(tool.id);
+    primary.title = tool.label;
+    primary.setAttribute('aria-label',tool.label);
+    primary.setAttribute('aria-pressed',String(activeTool===tool.id));
+  }
+
+  for (const group of Object.keys(drawingGroups) as DrawingGroup[]) {
+    const item = document.createElement('div');
+    item.className = 'tool-group-control';
+    item.dataset.drawGroup = group;
+    const primary = document.createElement('button');
+    primary.type = 'button';
+    primary.className = 'tool-group-current';
+    primary.addEventListener('click',()=>{
+      showTools(false);
+      beginDrawing(lastTools[group]);
+    });
+    const list = document.createElement('button');
+    list.type = 'button';
+    list.className = 'tool-group-options';
+    list.textContent = '›';
+    list.title = translate(drawingGroups[group]);
+    list.setAttribute('aria-label',list.title);
+    list.setAttribute('aria-controls',toolMenu.id);
+    list.setAttribute('aria-expanded','false');
+    list.addEventListener('click',()=>showTools(toolMenu.hidden || openGroup!==group,group,list));
+    groupButtons.set(group,{primary,list});
+    paintGroup(group);
+    item.append(primary,list);
+    toolGroups.append(item);
   }
 
   const syncSnap = (event: PointerEvent) => setTemporarySnap(event.ctrlKey && !event.altKey);
@@ -300,9 +376,19 @@ export function mountDrawingWorkspace(
   });
   window.addEventListener('blur', () => setTemporarySnap(false));
 
-  function showTools(open: boolean): void {
+  function showTools(open: boolean, group?: DrawingGroup, trigger = optionsButton): void {
+    if (!open && toolMenu.hidden) return;
+    const changed = openGroup !== group || (!open && toolSearch.value !== '');
+    openGroup = open ? group : undefined;
+    if (changed) toolSearch.value = '';
+    if (open) lastMenuTrigger = trigger;
     toolMenu.hidden = !open;
-    menuButton.setAttribute('aria-expanded', String(open));
+    menuButton.setAttribute('aria-expanded',String(open && group===undefined));
+    for (const [id,buttons] of groupButtons) buttons.list.setAttribute('aria-expanded',String(open && group===id));
+    const title = toolMenu.querySelector('strong');
+    if (title) title.textContent = translate(openGroup ? drawingGroups[openGroup] : uiText('Инструменты рисования'));
+    toolSearch.hidden = open && group!==undefined;
+    renderToolList();
   }
 
   function toolButton(kind: DrawingKind, label: string, fullLabel: boolean): HTMLButtonElement {
@@ -320,7 +406,14 @@ export function mountDrawingWorkspace(
     icon.setAttribute('aria-hidden', 'true');
     icon.innerHTML = toolIcon(kind);
     button.append(icon);
-    if (fullLabel) button.append(label);
+    if (fullLabel) {
+      button.append(label);
+      if (shortcut) {
+        const key = document.createElement('kbd');
+        key.textContent = shortcut;
+        button.append(key);
+      }
+    }
     button.addEventListener('click', event => {
       showTools(false);
       beginDrawing(kind);
@@ -334,7 +427,7 @@ export function mountDrawingWorkspace(
   function persistFavorites() {
     favorites.clear();
     for(const node of strip.querySelectorAll<HTMLElement>('[data-tool]'))favorites.add(node.dataset.tool as DrawingKind);
-    localStorage.setItem('drawing-favorites',JSON.stringify([...favorites]));
+    preferences.setItem('drawing-favorites',JSON.stringify([...favorites]));
   }
   strip.addEventListener('keydown',event=>{
     if(!event.altKey||!event.key.startsWith('Arrow')||!(event.target instanceof HTMLButtonElement))return;
@@ -390,16 +483,38 @@ export function mountDrawingWorkspace(
 
   function renderTools(): void {
     const pinned = get('favorites');
-    const list = get('tools-list');
     pinned.replaceChildren();
-    list.replaceChildren();
     for (const id of favorites) {
       const tool = tools.get(id)!;
       const button=toolButton(id,tool.label,false);
-      button.title+=' · Перетащите для сортировки';
+      button.title+=uiText(' · Перетащите для сортировки');
       pinned.append(button);
     }
+    renderToolList();
+  }
+
+  function renderToolList(): void {
+    const list = get('tools-list');
+    list.replaceChildren();
+    const filter = toolSearch.value.trim().toLocaleLowerCase('ru');
+    const sections = new Map<string,{tool:typeof DRAWING_TOOLS[number];english:string}[]>();
     for (const tool of DRAWING_TOOLS) {
+      if (openGroup && tool.group !== openGroup) continue;
+      const english = isAddedDrawing(tool.id) ? addedDrawings[tool.id][2] : '';
+      if (filter && ![tool.label,english].some(label=>label.toLocaleLowerCase().includes(filter))) continue;
+      const section = (openGroup ? toolSection(tool.id) : drawingGroups[tool.group]) ?? '';
+      const rows = sections.get(section) ?? [];
+      rows.push({tool,english});
+      sections.set(section,rows);
+    }
+    for (const [section,rows] of sections) {
+      if (section) {
+        const heading = document.createElement('div');
+        heading.className = 'tool-menu-group';
+        heading.textContent = translate(section);
+        list.append(heading);
+      }
+      for (const {tool} of rows) {
       const { id, label } = tool;
       const row = document.createElement('div');
       row.className = 'tool-menu-row';
@@ -408,19 +523,20 @@ export function mountDrawingWorkspace(
       star.dataset.favorite = id;
       const favorited = favorites.has(id);
       star.textContent = favorited ? '★' : '☆';
-      star.title = favorited ? `Убрать «${label}» из избранного` : `Добавить «${label}» в избранное`;
+      star.title = favorited ? uiPhrase`Убрать «${label}» из избранного` : uiPhrase`Добавить «${label}» в избранное`;
       star.setAttribute('aria-label', star.title);
       star.setAttribute('aria-pressed', String(favorited));
       star.addEventListener('click', () => {
         if (favorites.has(id)) favorites.delete(id);
         else favorites.add(id);
-        localStorage.setItem('drawing-favorites', JSON.stringify([...favorites]));
+        preferences.setItem('drawing-favorites', JSON.stringify([...favorites]));
         renderTools();
         strip.dispatchEvent(new CustomEvent("favorites-changed", { detail: favorites.has(id) }));
         list.querySelector<HTMLButtonElement>(`[data-favorite="${id}"]`)?.focus();
       });
       row.append(toolButton(id, label, true), star);
       list.append(row);
+      }
     }
   }
 
@@ -457,16 +573,23 @@ export function mountDrawingWorkspace(
     Math.abs(point.clientX - press.x) + Math.abs(point.clientY - press.y) < 5;
   function placePosition(press: PositionPress, point: { pageX: number; pageY: number }): void {
     if (drawings.placePositionTap(press.id, point.pageX, point.pageY)) {
-      placement.textContent = 'Вход отмечен. Укажите конец позиции на графике.';
-    }
+      placement.textContent = uiText('Вход отмечен. Укажите конец позиции на графике.');
+    } else drawings.placeStepTap(press.id,point.pageX,point.pageY);
   }
   document.addEventListener('touchstart', event => {
     positionTouch = undefined;
     if (event.touches.length !== 1 || !chartHost.contains(event.target as Node)) return;
     const finger = event.changedTouches[0];
     if (!finger || !pricePlotOffset(chart, finger)) return;
-    const id = drawings.beginPositionTouch();
+    const id = drawings.beginPositionTouch() ?? drawings.beginStepTouch();
     if (id) positionTouch = { id, finger: finger.identifier, x: finger.clientX, y: finger.clientY };
+  }, { capture: true, passive: true });
+  chartHost.addEventListener('touchstart', event => {
+    if (event.touches.length > 1) {
+      positionTouch = undefined;
+      plotPress = undefined;
+      drawings.cancelFreehandStroke();
+    }
   }, { capture: true, passive: true });
   document.addEventListener('touchmove', event => {
     if (!positionTouch) return;
@@ -475,18 +598,21 @@ export function mountDrawingWorkspace(
       positionTouch = undefined;
     }
   }, { capture: true, passive: true });
-  document.addEventListener('touchcancel', () => { positionTouch = undefined; }, true);
+  document.addEventListener('touchcancel', event => {
+    positionTouch = undefined;
+    if (chartHost.contains(event.target as Node)) drawings.cancelFreehandStroke();
+  }, true);
   document.addEventListener('touchend', event => {
     const press = positionTouch;
     positionTouch = undefined;
     if (!press || event.touches.length) return;
     const finger = Array.from(event.changedTouches).find(touch => touch.identifier === press.finger);
-    if (!finger || !isTap(press, finger) || drawings.touchPositionId !== press.id || !pricePlotOffset(chart, finger)) return;
+    if (!finger || !isTap(press, finger) || drawings.touchPlacementId !== press.id || !pricePlotOffset(chart, finger)) return;
     event.preventDefault();
     placePosition(press, finger);
   }, { passive: false });
   chartHost.addEventListener('pointerdown', event => {
-    const id = drawings.touchPositionId;
+    const id = drawings.touchPlacementId;
     positionMouse = id && event.pointerType === 'mouse' && event.isPrimary && event.button === 0 && pricePlotOffset(chart,event)
       ? { id, x: event.clientX, y: event.clientY } : undefined;
     if (event.isPrimary && event.button === 0 && activeTool === 'pointer'
@@ -581,7 +707,8 @@ export function mountDrawingWorkspace(
         const coordinates = points.map(({x,y}) => ({x:x ?? NaN,y:y ?? NaN}));
         const position = isPositionKind(item.kind) ? { settings: item.position ?? DEFAULT_POSITION_SETTINGS,
           spec:positionSpec(origin), anchors:item.anchors, style } : undefined;
-        const figures = drawingFigures(item.kind, coordinates, bounds, item.text, position, style);
+        const series = isAddedDrawing(item.kind) && drawingUsesSeries(item.kind) ? drawingSeries(chart) : undefined;
+        const figures = drawingFigures(item.kind, coordinates, bounds, item.text, position, style, false, false, item.anchors, series);
         return intersectsDrawing(figures,{left,right,top,bottom});
       }).map(item => item.id);
       setTimeout(() => { if (origin === instrument()) drawings.selectIds([...original, ...ids]); },0);
@@ -624,13 +751,14 @@ export function mountDrawingWorkspace(
       get('object-more-menu').hidePopover();
     }
     selected = current;
+    copyLink.hidden = current?.kind!=='chartPublication' || !current.attachment;
     updateZoneText(current && drawings.selectedIds.size===1 && drawings.isVisible(current) && !tree.flags(current.id)?.locked ? current : undefined);
     const ids = new Set(items.map(item => item.id));
     const selection = drawings.actionIds();
     const { allHidden, allLocked, canLock } = drawings.actionState(selection);
     const multiple = selection.length > 1;
-    const scope = multiple ? 'выделенные объекты' : 'объект';
-    const lockLabel = canLock ? (allLocked ? 'Разблокировать ' : 'Заблокировать ') + scope : 'Рисунок заблокирован группой';
+    const scope = multiple ? uiText('выделенные объекты') : uiText('объект');
+    const lockLabel = canLock ? (allLocked ? uiText('Разблокировать ') : uiText('Заблокировать ')) + scope : uiText('Рисунок заблокирован группой');
     for (const id of rows.keys()) if (!ids.has(id)) rows.delete(id);
     get('object-count').textContent = String(items.length);
     for (const item of items) {
@@ -649,11 +777,11 @@ export function mountDrawingWorkspace(
       entry.title.textContent = drawingName(item);
       updateButton(entry.label, drawingName(item), isSelected);
       const bulk = multiple && isSelected;
-      const eyeLabel = bulk ? (allHidden ? 'Показать ' : 'Скрыть ') + scope : hidden ? 'Показать объект' : 'Скрыть объект';
+      const eyeLabel = bulk ? (allHidden ? uiText('Показать ') : uiText('Скрыть ')) + scope : hidden ? uiText('Показать объект') : uiText('Скрыть объект');
       updateButton(entry.visibility, eyeLabel, hidden);
-      updateButton(entry.locking, bulk ? lockLabel : group?.locked ? 'Рисунок заблокирован группой' : locked ? 'Разблокировать объект' : 'Заблокировать объект', locked);
+      updateButton(entry.locking, bulk ? lockLabel : group?.locked ? uiText('Рисунок заблокирован группой') : locked ? uiText('Разблокировать объект') : uiText('Заблокировать объект'), locked);
       entry.locking.disabled = bulk ? !canLock : Boolean(group?.locked);
-      entry.remove.title = bulk ? 'Удалить выделенные объекты' : 'Удалить объект';
+      entry.remove.title = bulk ? uiText('Удалить выделенные объекты') : uiText('Удалить объект');
       entry.remove.setAttribute('aria-label',entry.remove.title);
       const eye = hidden ? 'eyeOff' : 'eye';
       const padlock = locked ? 'lock' : 'unlock';
@@ -679,7 +807,7 @@ export function mountDrawingWorkspace(
     noteSize.hidden = !text;
     noteSize.value = String(style.fontSize ?? 12);
     crossing.hidden=!supportsAlert(current.kind);
-    crossing.title='Добавить оповещение для «'+drawingName(current)+'» · Alt+A';
+    crossing.title=uiText('Добавить оповещение для «')+drawingName(current)+'» · Alt+A';
     crossing.removeAttribute('aria-pressed');
     crossing.setAttribute('aria-label', crossing.title);
     get('object-fill-control').hidden = !tools.get(current.kind)?.filled || isPositionKind(current.kind);
@@ -693,10 +821,10 @@ export function mountDrawingWorkspace(
     dash.value = style.dash;
     lock.disabled = !canLock;
     updateButton(lock, lockLabel, allLocked);
-    updateButton(hide, (allHidden ? 'Показать ' : 'Скрыть ') + scope, allHidden, allHidden ? 'Показать' : 'Скрыть');
+    updateButton(hide, (allHidden ? uiText('Показать ') : uiText('Скрыть ')) + scope, allHidden, allHidden ? uiText('Показать') : uiText('Скрыть'));
     const trash = get('delete-drawing');
-    trash.title = 'Удалить ' + scope + ' (Delete)';
-    trash.setAttribute('aria-label', 'Удалить ' + scope);
+    trash.title = uiText('Удалить ') + scope + ' (Delete)';
+    trash.setAttribute('aria-label', uiText('Удалить ') + scope);
   }
 
   get('edit-object').addEventListener('click', () => { if (selected) editObject(selected); });
@@ -716,10 +844,15 @@ export function mountDrawingWorkspace(
   ] as const) {
     input.addEventListener('change', () => run(drawings.update({ style: patch() })));
   }
-  menuButton.addEventListener('click', () => showTools(toolMenu.hidden));
+  menuButton.addEventListener('click', () => {
+    drawingOptions.hidePopover();
+    showTools(true);
+    toolSearch.focus();
+  });
+  toolSearch.addEventListener('input',renderToolList);
   document.addEventListener('pointerdown', event => {
     const node = event.target as Node | null;
-    if (node && !toolMenu.contains(node) && !menuButton.contains(node)) showTools(false);
+    if (node && !toolMenu.contains(node) && !menuButton.contains(node) && !toolGroups.contains(node)) showTools(false);
   });
   document.querySelector('[data-tool="pointer"]')!.addEventListener('click', () => drawings.deselect());
   document.addEventListener('keydown', event => {
@@ -729,7 +862,7 @@ export function mountDrawingWorkspace(
       if (!toolMenu.hidden) {
         event.preventDefault();
         showTools(false);
-        menuButton.focus();
+        lastMenuTrigger.focus();
       } else if (ruler.present) {
         event.preventDefault();
         ruler.clear();
@@ -787,7 +920,7 @@ export function mountDrawingWorkspace(
       }
       return;
     }
-    if (event.key === 'Enter' && !event.shiftKey && activeTool !== 'pointer' && activeTool !== 'marker' &&
+    if (event.key === 'Enter' && !event.shiftKey && activeTool !== 'pointer' && !isFreehand(activeTool) &&
         (target === chartHost || target?.closest<HTMLButtonElement>('button[data-tool]')?.dataset.tool === activeTool)) {
       event.preventDefault();
       if (!event.repeat) openExactPlacement();

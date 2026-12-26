@@ -1,3 +1,5 @@
+import { translate as uiText } from './i18n.ts';
+import { preferences } from './preferences.ts';
 import {SUPPORTED_INTERVALS,fitsInside,type Interval} from './model.ts';
 import {intervalLabel} from './timeframes.ts';
 import {prices,smoothing,strokes,rsiOptions,type RsiOptions} from './rsi.ts';
@@ -13,7 +15,7 @@ type Options={
   reset:()=>Indicator; saveDefault:(item:Indicator)=>void; error:(message:string)=>void;
 };
 type Page='arguments'|'style'|'visibility';
-const tabs={arguments:'Аргументы',style:'Стиль',visibility:'Видимость'};
+const tabs={arguments:uiText('Аргументы'),style:uiText('Стиль'),visibility:uiText('Видимость')};
 const make=<K extends keyof HTMLElementTagNameMap>(tag:K,cls='',text='')=>{
   const el=document.createElement(tag);el.className=cls;
   if(text)el.textContent=text;
@@ -58,38 +60,38 @@ function mapperFields(base:Indicator,args:HTMLElement,style:HTMLElement){
     label.append(make('span','',title),control);
     wrap.append(label);args.append(wrap);return wrap;
   };
-  args.append(make('h4','','Структура рынка'));
+  args.append(make('h4','',uiText('Структура рынка')));
   const length=choice(['3','5'],String(base.length));
   length.name='length';
-  row('Длина свинга, свечей',length);
-  const internal=check(args,'Внутренняя структура',cfg.internal);
+  row(uiText('Длина свинга, свечей'),length);
+  const internal=check(args,uiText('Внутренняя структура'),cfg.internal);
   internal.name='internal';
-  const breaks=select({none:'Нет',solid:'Линия',dash:'Пунктир',dot:'Точки'},cfg.breaks);
+  const breaks=select({none:uiText('Нет'),solid:uiText('Линия'),dash:uiText('Пунктир'),dot:uiText('Точки')},cfg.breaks);
   breaks.name='breaks';
-  const breakRow=row('Сломы структуры',breaks);
+  const breakRow=row(uiText('Сломы структуры'),breaks);
   breakRow.classList.add('mapper-breaks');
-  const labels=check(breakRow,'Подписи',cfg.labels);labels.name='labels';
-  args.append(make('h4','','Оформление'));
-  const abbreviations=select({text:'Текст',badge:'Метка'},cfg.abbreviations);
+  const labels=check(breakRow,uiText('Подписи'),cfg.labels);labels.name='labels';
+  args.append(make('h4','',uiText('Оформление')));
+  const abbreviations=select({text:uiText('Текст'),badge:uiText('Метка')},cfg.abbreviations);
   abbreviations.name='abbreviations';
-  row('Аббревиатуры',abbreviations);
-  const marker=select({circle:'Кружок',triangle:'Треугольник',none:'Нет'},cfg.marker);marker.name='marker';
+  row(uiText('Аббревиатуры'),abbreviations);
+  const marker=select({circle:uiText('Кружок'),triangle:uiText('Треугольник'),none:uiText('Нет')},cfg.marker);marker.name='marker';
   const size=numeric(cfg.size,1,10);size.name='size';
-  size.setAttribute('aria-label','Размер маркера экстремума');
-  row('Маркер экстремума',marker).append(size);
+  size.setAttribute('aria-label',uiText('Размер маркера экстремума'));
+  row(uiText('Маркер экстремума'),marker).append(size);
   const swingSize=numeric(cfg.swingSize,1,50),innerSize=numeric(cfg.innerSize,1,50);
   swingSize.name='swingSize';innerSize.name='innerSize';
   const colors=cfg.colors.map((c,i)=>{
     const el=swatch(c);
     el.name='color'+i;
-    el.title=['Свинг · рост','Свинг · снижение','Внутренняя структура · против тренда','Внутренняя структура · по тренду'][i];
+    el.title=[uiText('Свинг · рост'),uiText('Свинг · снижение'),uiText('Внутренняя структура · против тренда'),uiText('Внутренняя структура · по тренду')][i];
     el.setAttribute('aria-label',el.title);
     return el;
   });
-  row('Свинговая структура, px',swingSize).append(colors[0],colors[1]);
-  row('Внутренняя структура, px',innerSize).append(colors[2],colors[3]);
-  style.append(make('h4','','Графические объекты'));
-  const marks=check(style,'Метки на панели',cfg.marks),lines=check(style,'Линии',cfg.lines);
+  row(uiText('Свинговая структура, px'),swingSize).append(colors[0],colors[1]);
+  row(uiText('Внутренняя структура, px'),innerSize).append(colors[2],colors[3]);
+  style.append(make('h4','',uiText('Графические объекты')));
+  const marks=check(style,uiText('Метки на панели'),cfg.marks),lines=check(style,uiText('Линии'),cfg.lines);
   marks.name='marks';lines.name='lines';
   return (next:Indicator)=>{
     next.length=Number(length.value);
@@ -106,19 +108,19 @@ function mapperFields(base:Indicator,args:HTMLElement,style:HTMLElement){
 
 function rsiFields(base:Indicator,interval:Interval,args:HTMLElement,style:HTMLElement){
   const cfg=rsiOptions(base.rsi);
-  args.append(make('h4','','Настройки RSI'));
+  args.append(make('h4','',uiText('Настройки RSI')));
   const length=numeric(base.length,1,500),source=select(prices,cfg.source);
   length.name='length';source.name='source';
-  field(args,'Длина RSI',length);field(args,'Данные',source);
-  const divergence=check(args,'Рассчитать отклонение',cfg.divergence);
+  field(args,uiText('Длина RSI'),length);field(args,uiText('Данные'),source);
+  const divergence=check(args,uiText('Рассчитать отклонение'),cfg.divergence);
   divergence.name='divergence';
-  divergence.parentElement!.title='Бычьи и медвежьи дивергенции подтверждаются через 5 свечей после экстремума';
-  args.append(make('h4','','Сглаживание'));
+  divergence.parentElement!.title=uiText('Бычьи и медвежьи дивергенции подтверждаются через 5 свечей после экстремума');
+  args.append(make('h4','',uiText('Сглаживание')));
   const ma=select(smoothing,cfg.ma),period=numeric(cfg.period,1,500),dev=numeric(cfg.deviation,.001,50,'any');
   ma.name='ma';period.name='period';dev.name='deviation';
-  field(args,'Тип',ma);field(args,'Длина',period);field(args,'Боллиндж. станд. отклон.',dev);
-  args.append(make('h4','','Расчёты'));
-  const tf=make('select');tf.name='interval';tf.add(new Option('График',''));
+  field(args,uiText('Тип'),ma);field(args,uiText('Длина'),period);field(args,uiText('Боллиндж. станд. отклон.'),dev);
+  args.append(make('h4','',uiText('Расчёты')));
+  const tf=make('select');tf.name='interval';tf.add(new Option(uiText('График'),''));
   const available=SUPPORTED_INTERVALS.filter(k=>fitsInside(interval,k));
   if(cfg.interval&&!available.includes(cfg.interval))available.unshift(cfg.interval);
   for(const key of available){
@@ -127,12 +129,12 @@ function rsiFields(base:Indicator,interval:Interval,args:HTMLElement,style:HTMLE
     tf.add(option);
   }
   tf.value=cfg.interval??'';
-  tf.title='Интервалы, которые можно собрать из целых свечей текущего графика';
-  field(args,'Интервал',tf);
-  const wait=check(args,'Дождаться закрытия интервала',cfg.wait);wait.name='wait';
+  tf.title=uiText('Интервалы, которые можно собрать из целых свечей текущего графика');
+  field(args,uiText('Интервал'),tf);
+  const wait=check(args,uiText('Дождаться закрытия интервала'),cfg.wait);wait.name='wait';
   const colors=[base.color,...cfg.colors].map(c=>swatch(c));
   const levels=cfg.levels.map((v,i)=>{const el=numeric(v,0,100,'any');el.name='level'+i;return el;});
-  const lines=['RSI','Средняя RSI','Верхняя граница','Средняя граница','Нижняя граница','Полосы Боллинджера'];
+  const lines=['RSI',uiText('Средняя RSI'),uiText('Верхняя граница'),uiText('Средняя граница'),uiText('Нижняя граница'),uiText('Полосы Боллинджера')];
   const toggles:HTMLInputElement[]=[],widths:HTMLInputElement[]=[],patterns:HTMLSelectElement[]=[];
   const containers:HTMLElement[]=[];
   function row(index:number,title:string){
@@ -143,14 +145,14 @@ function rsiFields(base:Indicator,interval:Interval,args:HTMLElement,style:HTMLE
   }
   for(const [i,title] of lines.entries()){
     const el=row(i===5?8:i,title);
-    const color=colors[i===5?10:i];color.title=title;color.setAttribute('aria-label','Цвет · '+title);
+    const color=colors[i===5?10:i];color.title=title;color.setAttribute('aria-label',uiText('Цвет · ')+title);
     const width=numeric(base.view?.widths?.[i]??1,1,10);
     const pattern=select(strokes,cfg.patterns[i]);
-    width.setAttribute('aria-label','Толщина · '+title);pattern.setAttribute('aria-label','Тип линии · '+title);
+    width.setAttribute('aria-label',uiText('Толщина · ')+title);pattern.setAttribute('aria-label',uiText('Тип линии · ')+title);
     patterns.push(pattern);widths.push(width);
     const sample=make('span','rsi-sample');
     const edit=button('',()=>{details.hidden=!details.hidden;edit.setAttribute('aria-expanded',String(!details.hidden));});
-    edit.title='Тип и толщина · '+title;edit.setAttribute('aria-label',edit.title);edit.setAttribute('aria-expanded','false');
+    edit.title=uiText('Тип и толщина · ')+title;edit.setAttribute('aria-label',edit.title);edit.setAttribute('aria-expanded','false');
     edit.append(sample);
     const details=make('div','rsi-details');details.hidden=true;
     details.append(pattern,width);
@@ -163,10 +165,10 @@ function rsiFields(base:Indicator,interval:Interval,args:HTMLElement,style:HTMLE
     if(i>=2&&i<=4){
       levels[i-2].setAttribute('aria-label',title);el.append(levels[i-2]);
     }
-    if(i===5){colors[11].title='Заливка полос';el.append(colors[11]);}
+    if(i===5){colors[11].title=uiText('Заливка полос');el.append(colors[11]);}
     el.append(details);
   }
-  for(const [i,name] of ['Фон RSI','Градиент перекупленности','Градиент перепроданности'].entries()){
+  for(const [i,name] of [uiText('Фон RSI'),uiText('Градиент перекупленности'),uiText('Градиент перепроданности')].entries()){
     const el=row(i+5,name);
     for(const index of [[5],[6,7],[8,9]][i]){
       colors[index].title=name;colors[index].setAttribute('aria-label',name+' · '+(el.children.length));
@@ -178,9 +180,9 @@ function rsiFields(base:Indicator,interval:Interval,args:HTMLElement,style:HTMLE
     widths[1].disabled=period.disabled; widths[5].disabled=dev.disabled;
     containers[8].hidden=dev.disabled;
     containers[1].hidden=period.disabled;
-    tf.setCustomValidity(tf.selectedOptions[0]?.disabled?'Выберите интервал, совместимый с графиком':'');
+    tf.setCustomValidity(tf.selectedOptions[0]?.disabled?uiText('Выберите интервал, совместимый с графиком'):'');
     const [upper,middle,lower]=levels.map(n=>n.valueAsNumber);
-    levels[1].setCustomValidity(upper>middle&&middle>lower?'':'Средняя граница должна быть между верхней и нижней');
+    levels[1].setCustomValidity(upper>middle&&middle>lower?'':uiText('Средняя граница должна быть между верхней и нижней'));
   }
   args.addEventListener('input',sync);style.addEventListener('input',sync);sync();
   return (next:Indicator,v:IndicatorView)=>{
@@ -206,8 +208,8 @@ function visibility(parent:HTMLElement,initial:Ranges){
     const a=numeric(lo,1,max),b=numeric(hi,1,max);
     const track=make('div','iv-track'),start=numeric(lo,1,max),end=numeric(hi,1,max);
     start.type=end.type='range';
-    for(const input of [a,start])input.setAttribute('aria-label',name+' от');
-    for(const input of [b,end])input.setAttribute('aria-label',name+' до');
+    for(const input of [a,start])input.setAttribute('aria-label',name+uiText(' от'));
+    for(const input of [b,end])input.setAttribute('aria-label',name+uiText(' до'));
     track.append(start,end);row.append(a,track,b);
     function sync(input?:HTMLInputElement){
       let min=Number(a.value),limit=Number(b.value);
@@ -221,8 +223,8 @@ function visibility(parent:HTMLElement,initial:Ranges){
       start.value=String(min);end.value=String(limit);
       if(input!==a||input.type==='range')a.value=start.value;
       if(input!==b||input.type==='range')b.value=end.value;
-      a.setCustomValidity(min!==Number(a.value)?'Проверьте нижнюю границу':'');
-      b.setCustomValidity(limit!==Number(b.value)?'Проверьте верхнюю границу':'');
+      a.setCustomValidity(min!==Number(a.value)?uiText('Проверьте нижнюю границу'):'');
+      b.setCustomValidity(limit!==Number(b.value)?uiText('Проверьте верхнюю границу'):'');
       result[key]=enabled.checked?[min,limit]:false;
       for(const field of [a,b,start,end])field.disabled=!enabled.checked;
       track.style.setProperty('--from',((min-1)*100/(max-1))+'%');
@@ -243,15 +245,15 @@ export function inspectIndicator(options:Options,first?:Page){
   dialog.style.inset=dialog.style.margin='';
   const pin=button('',()=>{
     const active=pin.getAttribute('aria-pressed')!=='true';
-    pin.setAttribute('aria-pressed',String(active));pin.title=active?'Открепить окно':'Закрепить окно';
-    if(active)remember();else localStorage.removeItem('indicator-settings-pos');
+    pin.setAttribute('aria-pressed',String(active));pin.title=active?uiText('Открепить окно'):uiText('Закрепить окно');
+    if(active)remember();else preferences.removeItem('indicator-settings-pos');
   });
-  pin.className='iv-pin';pin.title='Закрепить окно';pin.setAttribute('aria-label',pin.title);
+  pin.className='iv-pin';pin.title=uiText('Закрепить окно');pin.setAttribute('aria-label',pin.title);
   pin.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 20l5-5m-4-4 8 8 1-5 5-5 2-1-5-5-1 2-5 5z"/></svg>';
   heading.after(pin);
   function remember(){
     const rect=dialog.getBoundingClientRect();
-    localStorage.setItem('indicator-settings-pos',JSON.stringify([rect.left,rect.top]));
+    preferences.setItem('indicator-settings-pos',JSON.stringify([rect.left,rect.top]));
   }
   function position(x:number,y:number){
     dialog.style.inset='auto';dialog.style.margin='0';
@@ -296,7 +298,7 @@ export function inspectIndicator(options:Options,first?:Page){
     const readMapper=base.kind==='MAPPER'?mapperFields(base,args,style):undefined;
     if(!program&&!volume&&!readRsi&&!readMapper){
       const length=numeric(base.length,1,500);
-      field(args,'Длина',length);reads.push(d=>{d.length=length.valueAsNumber;});
+      field(args,uiText('Длина'),length);reads.push(d=>{d.length=length.valueAsNumber;});
     }
     let group='';
     for(const p of program?.params??[]){
@@ -326,14 +328,14 @@ export function inspectIndicator(options:Options,first?:Page){
       input.dataset.option=key;flags.push(v=>{v[key]=input.checked;});
     }
     if(/(?:line|label)\.new\s*\(/.test(graphics)){
-      style.append(make('h4','','Графические объекты'));
-      if(/label\.new\s*\(/.test(graphics))flag('labels','Метки на панели');
-      if(/line\.new\s*\(/.test(graphics))flag('lines','Линии');
+      style.append(make('h4','',uiText('Графические объекты')));
+      if(/label\.new\s*\(/.test(graphics))flag('labels',uiText('Метки на панели'));
+      if(/line\.new\s*\(/.test(graphics))flag('lines',uiText('Линии'));
     }
     if(volume){
       for(const down of [false,true]){
         const color=swatch(down?base.downColor??'#f7a9a7':base.color);
-        color.dataset[down?'down':'up']='';field(style,down?'Нисходящий':'Растущий',color);
+        color.dataset[down?'down':'up']='';field(style,down?uiText('Нисходящий'):uiText('Растущий'),color);
         reads.push(d=>{if(down)d.downColor=swatchColor(color);else d.color=swatchColor(color);});
       }
     }
@@ -344,8 +346,8 @@ export function inspectIndicator(options:Options,first?:Page){
       const color=swatch(p.color);color.title=p.name;
       if(!program)color.dataset.up='';
       const width=numeric(view.widths?.[i]??p.width,1,10);
-      width.title='Толщина линии';width.setAttribute('aria-label','Толщина · '+p.name);
-      if('choice' in p&&p.choice!==undefined)line.append(make('span','','Цвет по условию'));
+      width.title=uiText('Толщина линии');width.setAttribute('aria-label',uiText('Толщина · ')+p.name);
+      if('choice' in p&&p.choice!==undefined)line.append(make('span','',uiText('Цвет по условию')));
       else line.append(color);
       line.append(width);style.append(line);
       reads.push(d=>{
@@ -355,16 +357,16 @@ export function inspectIndicator(options:Options,first?:Page){
       });
       flags.push(v=>{v.widths![i]=width.valueAsNumber;if(!visible.checked)v.muted!.push(i);});
     }
-    style.append(make('h4','','Выходные значения'));
-    const precision=choice(['По умолчанию',...Array.from({length:11},(_,i)=>String(i))],String(view.digits??'По умолчанию'));
-    field(style,'Точность',precision);
+    style.append(make('h4','',uiText('Выходные значения')));
+    const precision=choice([uiText('По умолчанию'),...Array.from({length:11},(_,i)=>String(i))],String(view.digits??uiText('По умолчанию')));
+    field(style,uiText('Точность'),precision);
     if(plots.length||volume||readRsi||readMapper){
-      flag('scale','Метки на ценовой шкале',!!readRsi||!!readMapper);
-      flag('values','Значения в строке статуса');
+      flag('scale',uiText('Метки на ценовой шкале'),!!readRsi||!!readMapper);
+      flag('values',uiText('Значения в строке статуса'));
     }
     if(args.children.length){
-      style.append(make('h4','','Значения аргументов'));
-      flag('args','Аргументы в строке статуса');
+      style.append(make('h4','',uiText('Значения аргументов')));
+      flag('args',uiText('Аргументы в строке статуса'));
     }
     const ranges=visibility(pages.visibility,view.ranges??{});
     let current:Page=page??(args.children.length?'arguments':'style');
@@ -437,26 +439,26 @@ export function inspectIndicator(options:Options,first?:Page){
     };
     const defaults=make('div','iv-defaults');
     defaults.hidden=true;
-    const toggle=button('По умолчанию  ⌄',()=>{defaults.hidden=!defaults.hidden;});
-    toggle.title='Значения по умолчанию';
-    defaults.append(button('Сохранить по умолчанию',()=>{
-      if(!form.checkValidity()){error('Проверьте параметры индикатора');return;}
-      try{options.saveDefault(draft());defaults.hidden=true;error('Настройки по умолчанию сохранены.');}
+    const toggle=button(uiText('По умолчанию  ⌄'),()=>{defaults.hidden=!defaults.hidden;});
+    toggle.title=uiText('Значения по умолчанию');
+    defaults.append(button(uiText('Сохранить по умолчанию'),()=>{
+      if(!form.checkValidity()){error(uiText('Проверьте параметры индикатора'));return;}
+      try{options.saveDefault(draft());defaults.hidden=true;error(uiText('Настройки по умолчанию сохранены.'));}
       catch(e){error((e as Error).message);}
-    }),button('Вернуть исходные значения',()=>{
+    }),button(uiText('Вернуть исходные значения'),()=>{
       clearTimeout(timer);const fresh=options.reset();error('');render(fresh,current);
       previewed=true;options.preview(fresh);
     }));
-    const ok=make('button','','Ок');ok.type='submit';
-    foot.append(toggle,defaults,button('Отмена',()=>dialog.close()),ok);
+    const ok=make('button','',uiText('Ок'));ok.type='submit';
+    foot.append(toggle,defaults,button(uiText('Отмена'),()=>dialog.close()),ok);
     form.onclick=e=>{if(e.target!==toggle&&!defaults.contains(e.target as Node))defaults.hidden=true;};
   }
   render(item,first);
   dialog.showModal();
   try{
-    const coords=JSON.parse(localStorage.getItem('indicator-settings-pos')??'null');
+    const coords=JSON.parse(preferences.getItem('indicator-settings-pos')??'null');
     if(Array.isArray(coords)&&coords.length===2&&coords.every(Number.isFinite)){
-      position(coords[0],coords[1]);pin.setAttribute('aria-pressed','true');pin.title='Открепить окно';
+      position(coords[0],coords[1]);pin.setAttribute('aria-pressed','true');pin.title=uiText('Открепить окно');
     }
   }catch{/* Open centered with invalid coordinates. */}
 }

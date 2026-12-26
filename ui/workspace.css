@@ -48,12 +48,16 @@
 .chart-footer { grid-column:1/-1; grid-row:2; }
 .drawing-toolbar { grid-column:1; grid-row:1; min-height:0; height:auto; padding:5px 2px; gap:3px; flex-direction:column;
   border-bottom:0; border-right:1px solid var(--border); background:var(--base); }
-.drawing-toolbar > button, .drawing-toolbar #position-tools [data-tool] { width:34px; min-width:30px; height:29px; min-height:29px; padding:2px; }
-.drawing-toolbar #position-tools { flex-direction:column; gap:2px; }
+.drawing-toolbar > button { width:34px; min-width:30px; height:29px; min-height:29px; padding:2px; }
+#tool-groups {display:flex;flex-direction:column;align-items:center;gap:3px;flex:none}
+.tool-group-control {display:grid;grid-template-columns:26px 13px;gap:1px;align-items:stretch}
+.drawing-toolbar .tool-group-control button {width:100%;min-width:0;padding:0;display:grid;place-items:center}
+.tool-group-current svg {width:20px;height:20px}
+.tool-group-options {font-size:15px!important;color:var(--muted)}
+.tool-group-options[aria-expanded=true] {color:var(--text);background:var(--raised)}
+.tool-menu-row kbd {float:right;margin-left:10px;font:inherit;font-size:10px;color:var(--muted)}
 #position-place-exact { font-size:0; }
 #position-place-exact::after { content:attr(data-label); font-size:10px; }
-#tools-menu-button .tools-full-label, #tools-menu-button .tools-short-label, #tools-menu-button span:last-child { display:none; }
-#tools-menu-button .rail-tools-icon { display:inline; font-size:18px; margin:0; }
 .drawing-toolbar .rail-options-button { anchor-name:--drawing-options; order:2; font-size:16px; }
 .drawing-toolbar #drawing-options-menu:not(:popover-open), #header-menu:not(:popover-open) { display:none; }
 #drawing-options-menu:popover-open { position-anchor:--drawing-options; left:calc(anchor(right) + 5px); bottom:anchor(bottom); grid-template-columns:auto auto; align-items:center; }
@@ -88,7 +92,9 @@
   .chart-content { grid-column:1; }
   .chart-footer { grid-row:3; }
   .drawing-toolbar { grid-column:1; grid-row:2; flex-direction:row; padding:1px 5px; border:0; border-top:1px solid var(--border); }
-  .drawing-toolbar #position-tools { flex-direction:row; }
+  #tool-groups {flex-direction:row}
+  .drawing-toolbar {overflow-x:auto;scrollbar-width:none}
+  .tool-group-control {grid-template-columns:32px 20px}
   .drawing-toolbar .rail-options-button { margin-left:auto; }
   .rail-magnet { height:29px; }
   .rail-magnet-hint { left:auto; right:0; bottom:calc(100% + 5px); }
@@ -161,7 +167,7 @@
 .tab-change { color: var(--green); font: 11px var(--numeric); }
 .tab-change[data-direction=down] { color: var(--red); }
 .tab-close, #new-chart-tab { flex: none; padding: 0; width: 25px; color: var(--secondary); font-size: 16px; }
-#chart-shortcuts-button, #workspaces-button { -webkit-app-region:no-drag; flex:none; height:25px; color:var(--secondary); }
+#chart-shortcuts-button, #workspaces-button, #language-button { -webkit-app-region:no-drag; flex:none; height:25px; color:var(--secondary); }
 #chart-shortcuts-button { width:25px; padding:0; }
 #workspaces-button { display:flex; align-items:center; gap:5px; margin-inline-start:auto; padding:0 5px; font-size:11px; }
 #workspaces-button svg { width:15px; height:15px; }
@@ -356,8 +362,18 @@
 #favorites-toggle[aria-pressed=true] {background:#f1f1f1;color:#141414;border-radius:5px}
 .tools-menu {background:rgba(43,43,43,.88);backdrop-filter:blur(16px);border-radius:14px;box-shadow:0 4px 12px #0006}
 .tools-menu .tool-menu-row:hover {background:#1d1d1d;border-radius:6px}
+.tool-menu-group {padding:9px 7px 4px;color:#b8b8b8;font-size:11px}
+#tool-search {box-sizing:border-box;width:100%;margin:4px 0;padding:7px 8px}
+#chart,.panel-plot {touch-action:none}
+#touch-finish-drawing {display:none}
 
 #tools-menu {background:#2f2f2fe0;backdrop-filter:blur(16px);border:none;box-shadow:0 4px 13px #0007,0 1px 5px #0005;border-radius:13px}
 #tools-menu button[data-favorite] {color:#eee}
 #tools-menu button[data-favorite][aria-pressed=false]:not(:focus-visible) {opacity:0}
 #tools-menu .tool-menu-row:hover button[data-favorite] {opacity:1}
+@media (any-pointer:coarse) {
+  #tools-menu button[data-favorite][aria-pressed=false]:not(:focus-visible) {opacity:1}
+  #tools-menu .tool-menu-row button {min-height:44px}
+  .chart-navigation button {width:40px;height:40px}
+  #touch-finish-drawing:not([hidden]) {display:inline-flex;align-items:center;min-height:40px}
+}

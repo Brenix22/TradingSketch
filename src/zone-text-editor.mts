@@ -1,3 +1,4 @@
+import { translate as uiText } from './i18n.ts';
 import type { Chart } from 'klinecharts';
 import { zoneLabelLayout, zoneTextWidth } from './drawing-tools.ts';
 import { DEFAULT_DRAWING_STYLE, type Drawing } from './model.ts';
@@ -9,14 +10,14 @@ export function mountZoneTextEditor(chart: Chart, content: HTMLElement, save: (i
   trigger.className = 'zone-text-trigger';
   trigger.hidden = true;
   const hint = document.createElement('span');
-  hint.textContent = '+ Добавить текст';
+  hint.textContent = uiText('+ Добавить текст');
   hint.setAttribute('aria-hidden','true');
   trigger.append(hint);
   const field = document.createElement('textarea');
   field.className = 'zone-text-input';
   field.wrap = 'off';
   field.hidden = true;
-  field.setAttribute('aria-label','Текст прямоугольника');
+  field.setAttribute('aria-label',uiText('Текст прямоугольника'));
   content.append(trigger, field);
 
   let selected: Drawing | undefined;
@@ -56,7 +57,7 @@ export function mountZoneTextEditor(chart: Chart, content: HTMLElement, save: (i
     trigger.hidden = Boolean(editing) || !label.fits;
     trigger.dataset.empty = String(!textVisible);
     trigger.dataset.revealed = String(Boolean(zoneHovered || labelHovered));
-    const action = item.text ? 'Изменить текст прямоугольника' : 'Добавить текст';
+    const action = item.text ? uiText('Изменить текст прямоугольника') : uiText('Добавить текст');
     trigger.setAttribute('aria-label',action);
     Object.assign(trigger.style, {left:plot.left-origin.left+textLeft-4+'px',top:plot.top-origin.top+top+'px',
       width:textWidth+8+'px',height:height+'px',fontSize:size+'px',lineHeight:spacing+'px'});

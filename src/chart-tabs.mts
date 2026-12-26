@@ -1,4 +1,7 @@
-import { isInterval, SOURCES, SOURCE_LABELS, instrumentParts, isKnownSymbol, isSpotSource, isSpotSymbol, marketLabel,
+import { SOURCE_LABELS, marketLabel } from './localized-market.mts';
+import { phrase as uiPhrase, translate as uiText } from './i18n.ts';
+import { preferences } from './preferences.ts';
+import { isInterval, SOURCES, instrumentParts, isKnownSymbol, isSpotSource, isSpotSymbol,
   type Instrument, type Interval, type Source, type SymbolName } from './model.ts';
 import { DEFAULT_BAR_SPACE, intervalLabel, isChartType, type ChartType } from './chart-controls.mts';
 import { normalizeIndicators, type Indicator } from './indicators.mts';
@@ -39,7 +42,7 @@ export function normalizeTabLayout(raw: unknown, fallbackType: ChartType): TabLa
 
 function readTabs(fallback: View): TabLayout {
   try {
-    const saved = normalizeTabLayout(JSON.parse(localStorage.getItem(storageKey) ?? 'null'), fallback.type);
+    const saved = normalizeTabLayout(JSON.parse(preferences.getItem(storageKey) ?? 'null'), fallback.type);
     if (saved) return saved;
   } catch { /* Seed an unreadable workspace from the last chart. */ }
   const first = { id: crypto.randomUUID(), view: fallback };
@@ -54,7 +57,7 @@ export function mountChartTabs(read: () => View, apply: (view: View) => void,
   const create = document.getElementById('new-chart-tab')!;
   const state = readTabs(read());
   const active = () => state.tabs.find(tab => tab.id === state.active)!;
-  const persist = () => localStorage.setItem(storageKey, JSON.stringify(state));
+  const persist = () => preferences.setItem(storageKey, JSON.stringify(state));
   const selectedButton = () => list.querySelector<HTMLButtonElement>('[aria-selected=true]')!;
   let restoring = false;
   let currentPrice = '';
@@ -66,7 +69,7 @@ export function mountChartTabs(read: () => View, apply: (view: View) => void,
     const change = button.querySelector<HTMLElement>('.tab-change')!;
     change.textContent = currentChange;
     change.dataset.direction = currentChange.startsWith('-') ? 'down' : 'up';
-    if (currentPrice) button.setAttribute('aria-description', `Цена ${currentPrice}${currentChange ? ` · Изменение ${currentChange}` : ''}`);
+    if (currentPrice) button.setAttribute('aria-description', uiPhrase`Цена ${currentPrice}${currentChange ? uiPhrase` · Изменение ${currentChange}` : ''}`);
     else button.removeAttribute('aria-description');
   }
 
@@ -122,8 +125,8 @@ export function mountChartTabs(read: () => View, apply: (view: View) => void,
       if (state.tabs.length > 1) {
         const close = document.createElement('button');
         close.className = 'tab-close';
-        close.setAttribute('aria-label', 'Закрыть вкладку ' + button.title);
-        close.title = 'Закрыть вкладку';
+        close.setAttribute('aria-label', uiText('Закрыть вкладку ') + button.title);
+        close.title = uiText('Закрыть вкладку');
         close.textContent = '×';
         close.onclick = () => remove(tab);
         group.append(close);

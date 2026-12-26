@@ -12,6 +12,7 @@ const temp = resolve(tmpdir());
 const profile = await mkdtemp(join(temp, 'analogue-smoke-'));
 const fixture = join(profile, 'test-candles.csv');
 const testingIntervals = process.env.ANALOGUE_SMOKE_INTERVAL_VIEWPORT === '1';
+const testingToolsLanguage = process.env.ANALOGUE_SMOKE_TOOL_GROUPS_LANGUAGE === '1';
 await writeFile(fixture, [
   'timestamp,open,high,low,close,volume',
   ...(testingIntervals ? Array.from({length: 240}, (_, index) => `${Date.UTC(2025,0,1)+index*300_000},101,106,99,104,20`) : [
@@ -69,6 +70,16 @@ async function launch() {
       else callback.resolve(payload.result);
     }
   });
+  if (!testingToolsLanguage) {
+    await until(()=>evaluate("location.href==='analogue://workspace/index.html' && !!document.querySelector('#tool-groups')"),'workspace before language setup');
+    const reload = await evaluate(`(() => {
+      if (localStorage.getItem('market-lens-language')==='ru') return false;
+      localStorage.setItem('market-lens-language','ru');
+      setTimeout(()=>location.reload(),0);
+      return true;
+    })()`);
+    if (reload) await until(()=>evaluate("document.documentElement?.lang === 'ru' && !!document.querySelector('#tool-groups')"),'Russian smoke-test interface');
+  }
 }
 
 function send(method, params = {}) {
@@ -264,7 +275,7 @@ async function chooseFromPicker(value) {
 async function waitForChart() {
   return until(async () => evaluate(`!!document.querySelector('#chart') &&
     !document.querySelector('#chart').classList.contains('loading') &&
-    document.querySelector('#status')?.textContent.includes('смоделированные') &&
+    /смоделированные|simulated candles/.test(document.querySelector('#status')?.textContent ?? '') &&
     !!document.querySelector('#chart canvas') && document.querySelector('#quote').textContent !== '—'`), 'demo candles');
 }
 
@@ -822,7 +833,7 @@ async function exerciseTabViewports() {
 
 // Measure the rendered tick spacing, including on an unfocused pane. Avoid
 // reading private chart state or assuming a particular price or volume.
-async function exerciseSplitScales(click, ready, layout) {
+async function installAxisSample() {
   await evaluate(`(() => {
     const ticks = new WeakMap();
     const proto = CanvasRenderingContext2D.prototype;
@@ -856,6 +867,10 @@ async function exerciseSplitScales(click, ready, layout) {
       return {x,y,slope,rows};
     };
   })()`);
+}
+
+async function exerciseSplitScales(click, ready, layout) {
+  await installAxisSample();
   const sample=(root,kind)=>evaluate(`window.axisSample('${root}','${kind}')`);
   async function wheel(root, kind, deltaY) {
     const {x,y}=await sample(root,kind);
@@ -2107,9 +2122,187 @@ async function checkSnapshotMenu() {
   console.log('PASS snapshot menu at 1280, 1200, 1150, 1101 and 800 pixels');
 }
 
+async function exerciseTouchTools() {
+  await waitForChart();
+  await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2});
+  const scale = await middle('#chart [data-price-scale]');
+  const p = {x:scale.x-210,y:scale.y};
+  const finger = (id,x,y)=>({id,x,y});
+  const touch = (type,touchPoints)=>send('Input.dispatchTouchEvent',{type,touchPoints});
+  const tap = async (x,y)=>{ await touch('touchStart',[finger(0,x,y)]); await touch('touchEnd',[]); await delay(380); };
+  await clickTool('triangle');
+  await evaluate(`window.gestureLog = []; for (const kind of ['touchstart','touchend','click']) {
+    document.addEventListener(kind,e=>window.gestureLog.push([kind,e.target.tagName,e.target.id,e.target.className]),true);
+  }`);
+  await tap(p.x-60,p.y+45); await tap(p.x+30,p.y-40); await tap(p.x+80,p.y+55);
+  try {
+    await until(async()=>(await saved()).some(item=>item.kind==='triangle' && item.anchors.length===3),'triangle with touch');
+  } catch (error) {
+    console.log(await evaluate("JSON.stringify({gestures:window.gestureLog,active:[...document.querySelectorAll('[data-tool][aria-pressed=true]')].map(e=>e.dataset.tool),status:document.querySelector('#status').textContent})"));
+    console.log(await saved());
+    throw error;
+  }
+  console.log('PASS triangle placed with three taps');
+  await clickTool('polyline');
+  await tap(p.x-65,p.y-45); await tap(p.x+40,p.y+30);
+  assert.ok(await evaluate("document.querySelector('#touch-finish-drawing').checkVisibility()"));
+  const done=await middle('#touch-finish-drawing');
+  await tap(done.x,done.y);
+  await until(async()=>(await saved()).some(item=>item.kind==='polyline' && item.anchors.length===2),'polyline completed with touch');
+  console.log('PASS polyline finished without a keyboard');
+  await clickTool('brush');
+  await touch('touchStart',[finger(0,p.x-70,p.y)]);
+  for (let i=1;i<=5;i++) await touch('touchMove',[finger(0,p.x-70+20*i,p.y+13*(i%2))]);
+  await touch('touchEnd',[]);
+  await until(async()=>(await saved()).some(item=>item.kind==='brush' && item.anchors.length>2),'brush stroke');
+  console.log('PASS touch brush stroke is retained');
+
+  const snapshot = () => evaluate(`(() => {
+    document.querySelector('#chart-type').dispatchEvent(new Event('change'));
+    return JSON.parse(localStorage.getItem('workspace-chart-tabs')).tabs[0].view;
+  })()`);
+  const before = await snapshot();
+  await installAxisSample();
+  const pinch = async (x,y,axis)=>{
+    const points=offset=>axis ? [finger(0,x,y-offset),finger(1,x,y+offset)] : [finger(0,x-offset,y),finger(1,x+offset,y)];
+    await touch('touchStart',points(13));
+    for (const offset of [18,23,30,36]) await touch('touchMove',points(offset));
+    await touch('touchEnd',[]);
+    await delay(450);
+  };
+  await pinch(p.x,p.y,false);
+  const afterPlot = await snapshot();
+  assert.ok(afterPlot.zoom > before.zoom,`two-finger plot zoom ${before.zoom} → ${afterPlot.zoom}`);
+  assert.equal((await saved()).filter(item=>item.kind==='brush').length,1,'pinch does not save a stray brush stroke');
+  const finishBrush = await middle('#touch-finish-drawing');
+  await tap(finishBrush.x,finishBrush.y);
+  const zoom = (await snapshot()).zoom;
+  const beforeAxis = await evaluate("window.axisSample('#chart','price').slope");
+  await pinch(scale.x,scale.y,true);
+  const afterAxis = await evaluate("window.axisSample('#chart','price').slope");
+  assert.equal((await snapshot()).zoom,zoom,'axis pinch keeps time zoom');
+  assert.ok(afterAxis > 0 && afterAxis < beforeAxis,`axis zoom changes price scale ${beforeAxis} → ${afterAxis}`);
+  console.log('PASS plot pinch zooms time, scale pinch stretches price without changing time scale');
+  assert.deepEqual(new Set(await evaluate('window.market.drawingInstruments()')),new Set(['demo:BTCUSDT']));
+  await shutDown(); await launch(); await waitForChart();
+  assert.equal((await saved()).filter(item=>['triangle','polyline','brush'].includes(item.kind)).length,3);
+  console.log('PASS new drawings survive app restart');
+}
+
+async function exerciseDrawingGroupsAndLanguage() {
+  await send('Runtime.enable');
+  await waitForChart();
+  const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  const group = id=>`#tool-groups [data-draw-group="${id}"]`;
+  const current = id=>evaluate(`document.querySelector('${group(id)} .tool-group-current').dataset.tool`);
+  const menuOpen = ()=>evaluate("!document.getElementById('tools-menu').hidden");
+  assert.equal(await evaluate('document.documentElement.lang'),'en');
+  assert.equal(await evaluate("getComputedStyle(document.getElementById('language-button')).getPropertyValue('-webkit-app-region')"),'no-drag');
+  assert.equal(await evaluate("!!document.querySelector('.drawing-toolbar > #tools-menu-button, #position-tools')"),false);
+  assert.equal(await evaluate("document.getElementById('tools-menu-button').getAttribute('aria-label')"),'Drawing tools');
+  assert.equal(await evaluate("document.getElementById('status').textContent.trim()"),'Demo data · simulated candles');
+
+  await click(group('measure')+' .tool-group-options');
+  assert.equal(await evaluate("document.querySelectorAll('#tools-list [data-tool=longPosition], #tools-list [data-tool=shortPosition]').length"),2);
+  await click(group('measure')+' .tool-group-options');
+  const gear = await middle('.rail-options-button');
+  await point(gear.x,gear.y);
+  const search = await middle('#tools-menu-button');
+  await point(search.x,search.y);
+  assert.equal(await evaluate("document.activeElement.id"),'tool-search');
+
+  await click(group('fib')+' .tool-group-options');
+  assert.equal(await menuOpen(),true);
+  assert.equal(await evaluate("!!document.querySelector('#tools-list [data-tool=regressionTrend]')"),false);
+  await click('#tools-list [data-tool=fibSpiral]');
+  assert.equal(await menuOpen(),false);
+  assert.equal(await current('fib'),'fibSpiral');
+  await click(group('lines')+' .tool-group-options');
+  await click('#tools-list [data-tool=regressionTrend]');
+  assert.equal(await current('lines'),'regressionTrend');
+  await click(group('fib')+' .tool-group-current');
+  assert.equal(await evaluate(`document.querySelector('${group('fib')} .tool-group-current').ariaPressed`),'true');
+  assert.equal(await menuOpen(),false);
+  await click(group('lines')+' .tool-group-current');
+  assert.equal(await evaluate(`document.querySelector('${group('lines')} .tool-group-current').ariaPressed`),'true');
+  assert.equal(await current('fib'),'fibSpiral');
+  console.log('PASS group arrows filter their own menu and icons reselect independently');
+
+  const plot = await middle('#chart');
+  await clickTool('ghostFeed');
+  await point(plot.x-105,plot.y+40); await point(plot.x+120,plot.y-35);
+  await until(async()=>(await saved()).some(item=>item.kind==='ghostFeed'),'saved ghost projection');
+  await clickTool('chartPublication');
+  await evaluate(`(() => {
+    const url = document.querySelector('dialog[open] input[type=url]');
+    url.value='https://example.com/market-notes';
+    url.form.requestSubmit();
+  })()`);
+  await until(()=>evaluate("!document.querySelector('dialog[open] input[type=url]')"),'publication dialog closed');
+  await point(plot.x-80,plot.y+10);
+  await until(async()=>(await saved()).some(item=>item.attachment==='https://example.com/market-notes'),'saved publication link');
+
+  const png = join(profile,'test-attachment.png');
+  await writeFile(png,Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64'));
+  await send('Page.enable');
+  await send('Page.setInterceptFileChooserDialog',{enabled:true});
+  await clickTool('chartImage');
+  const dom = await send('DOM.getDocument');
+  const {nodeId} = await send('DOM.querySelector',{nodeId:dom.root.nodeId,selector:'#chart-image-file'});
+  assert.ok(nodeId,'local image picker');
+  await send('DOM.setFileInputFiles',{nodeId,files:[png]});
+  try {
+    await until(()=>evaluate("document.querySelector('#chart').classList.contains('drawing')"),'image placement tool');
+  } catch (error) {
+    console.log(await evaluate("document.getElementById('status').textContent"));
+    throw error;
+  }
+  await point(plot.x-120,plot.y-80); await point(plot.x-20,plot.y);
+  await until(async()=>(await saved()).some(item=>item.kind==='chartImage'&&item.attachment?.startsWith('data:image/')),'saved image attachment');
+  console.log('PASS ghost projection, publication link and imported PNG save through the chart');
+
+  const label = 'Инструменты рисования';
+  await evaluate(`window.market.saveDrawing('demo:BTCUSDT',{id:'language-user-text',kind:'note',anchors:[{timestamp:Date.UTC(2026,0,1),value:90000}],text:${JSON.stringify(label)}})`);
+  const drawingCount = (await saved()).length;
+  const selectedTab = () => evaluate("document.querySelector('#chart-tabs [aria-selected=true]').getAttribute('data-instrument')");
+  const tab = await selectedTab();
+  async function switchTo(value) {
+    const language = await middle('#language-button');
+    await point(language.x,language.y);
+    assert.equal(await evaluate("document.getElementById('language-settings').open"),true);
+    await evaluate(`(() => {
+      const dialog=document.getElementById('language-settings');
+      dialog.querySelector('select').value=${JSON.stringify(value)};
+      dialog.querySelector('form').requestSubmit();
+    })()`);
+    try {
+      await until(()=>evaluate(`document.documentElement?.lang===${JSON.stringify(value)} && !!document.querySelector('#tool-groups')`),'selected language');
+    } catch (error) {
+      console.log(await evaluate(`JSON.stringify({lang:document.documentElement.lang,stored:localStorage.getItem('market-lens-language'),
+        dialog:document.getElementById('language-settings').open,status:document.querySelector('#language-settings p').textContent})`));
+      throw error;
+    }
+    await waitForChart();
+  }
+  await switchTo('ru');
+  assert.equal(await evaluate("document.getElementById('tools-menu-button').getAttribute('aria-label')"),label);
+  assert.equal(await selectedTab(),tab);
+  assert.equal(await current('fib'),'fibSpiral');
+  assert.equal(await current('lines'),'regressionTrend');
+  assert.equal((await saved()).length,drawingCount);
+  await shutDown(); await launch(); await waitForChart();
+  assert.equal(await evaluate('document.documentElement.lang'),'ru');
+  await switchTo('en');
+  assert.equal((await saved()).find(item=>item.id==='language-user-text').text,label);
+  assert.equal(await evaluate("document.getElementById('tools-menu-button').getAttribute('aria-label')"),'Drawing tools');
+  console.log('PASS English default, Russian switch and restart, chart data and user text preserved');
+}
+
 try {
   await launch();
-  if(process.env.ANALOGUE_SMOKE_SNAPSHOT) await exerciseSnapshot();
+  if(testingToolsLanguage) await exerciseDrawingGroupsAndLanguage();
+  else if(process.env.ANALOGUE_SMOKE_TOUCH_TOOLS) await exerciseTouchTools();
+  else if(process.env.ANALOGUE_SMOKE_SNAPSHOT) await exerciseSnapshot();
   else if(process.env.ANALOGUE_SMOKE_CAMERA) await checkSnapshotMenu();
   else if(process.env.ANALOGUE_SMOKE_MAPPER) await exerciseMapper();
   else if(process.env.ANALOGUE_SMOKE_RSI) await exerciseRsi();

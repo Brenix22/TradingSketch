@@ -1,5 +1,8 @@
+import { SOURCE_LABELS } from './localized-market.mts';
+import { translate as uiText, phrase as uiPhrase, appLocale, localizedMarkup as uiMarkup } from './i18n.ts';
+import { preferences } from './preferences.ts';
 import { positionSpec } from './position.ts';
-import { SOURCE_LABELS, instrumentParts, type Bar, type Instrument } from './model.ts';
+import {  instrumentParts, type Bar, type Instrument } from './model.ts';
 
 type Side = 'buy' | 'sell';
 type OrderKind = 'limit' | 'stop';
@@ -14,8 +17,8 @@ type PaperOrder = Terms & {
   createdAt?:number; trigger?:Trigger;
 };
 const store = 'paper-orders-v1';
-const format = new Intl.NumberFormat('ru-RU',{maximumFractionDigits:8});
-const triggerTime = new Intl.DateTimeFormat('ru-RU',{dateStyle:'short',timeStyle:'medium',timeZone:'UTC'});
+const format = new Intl.NumberFormat(appLocale,{maximumFractionDigits:8});
+const triggerTime = new Intl.DateTimeFormat(appLocale,{dateStyle:'short',timeStyle:'medium',timeZone:'UTC'});
 const utc = (timestamp: number) => `${triggerTime.format(timestamp)} UTC`;
 const triggerRule = 'Симулятор проверяет новые котировки активного инструмента и цены закрытия свечей, восстановленных после разрыва. Свеча учитывается, если она закрылась после создания заявки. Для заявок без даты создания используются только новые котировки.';
 const validTime = (time: unknown): time is number => typeof time === 'number' && Number.isSafeInteger(time) && time > 0 && time <= 8.64e15;
@@ -32,11 +35,11 @@ export function paperOrderTriggered(order: Terms & {price:number}, market: numbe
   return (order.side === 'buy') === (order.kind === 'limit') ? market <= order.price : market >= order.price;
 }
 
-const orderName = ({side,kind}: Terms) => `${side === 'buy' ? 'Купить' : 'Продать'} · ${kind === 'limit' ? 'Лимит' : 'Стоп'}`;
+const orderName = ({side,kind}: Terms) => `${side === 'buy' ? uiText('Купить') : uiText('Продать')} · ${kind === 'limit' ? uiText('Лимит') : uiText('Стоп')}`;
 
 function load(): PaperOrder[] {
   try {
-    const records: unknown = JSON.parse(localStorage.getItem(store) ?? '[]');
+    const records: unknown = JSON.parse(preferences.getItem(store) ?? '[]');
     if (!Array.isArray(records)) return [];
     return records.filter(order => {
       if (!order || typeof order.id !== 'string' || !['buy','sell'].includes(order.side) || !['limit','stop'].includes(order.kind) ||
@@ -49,21 +52,21 @@ function load(): PaperOrder[] {
 export function mountPaperOrders(instrument: () => Instrument) {
   let records = load();
   const feeds = new Map<Instrument, FeedState>();
-  const save = (next: PaperOrder[]) => { localStorage.setItem(store,JSON.stringify(next)); records = next; };
+  const save = (next: PaperOrder[]) => { preferences.setItem(store,JSON.stringify(next)); records = next; };
   const ticket = document.createElement('dialog');
   ticket.id = 'paper-order-ticket';
   ticket.className = 'context-name-dialog';
   ticket.setAttribute('aria-labelledby','paper-ticket-title');
-  ticket.innerHTML = `<form><h2 id="paper-ticket-title">Бумажная заявка</h2><p id="paper-ticket-terms"></p><p>${triggerRule}</p><label>Количество<input type="number" required></label><footer><button type="button">Отмена</button><button class="dialog-save" type="submit">Создать заявку</button></footer></form>`;
+  ticket.innerHTML = uiMarkup(`<form><h2 id="paper-ticket-title">Бумажная заявка</h2><p id="paper-ticket-terms"></p><p>${triggerRule}</p><label>Количество<input type="number" required></label><footer><button type="button">Отмена</button><button class="dialog-save" type="submit">Создать заявку</button></footer></form>`);
   const quantity = ticket.querySelector('input')!;
   ticket.querySelector('button')!.onclick = () => ticket.close();
   const journal = document.createElement('dialog');
   journal.id = 'paper-order-journal';
   journal.className = 'chart-data-dialog';
   journal.setAttribute('aria-labelledby','paper-journal-title');
-  journal.innerHTML = `<header><h2 id="paper-journal-title">Бумажные заявки</h2><button type="button" aria-label="Закрыть журнал">×</button></header><p>${triggerRule}</p>
+  journal.innerHTML = uiMarkup(`<header><h2 id="paper-journal-title">Бумажные заявки</h2><button type="button" aria-label="Закрыть журнал">×</button></header><p>${triggerRule}</p>
     <p id="paper-order-feed"></p><details id="paper-order-gaps" hidden><summary>Непроверенные интервалы за этот сеанс</summary><ul></ul></details>
-    <div class="chart-data-table" tabindex="0" aria-label="Список бумажных заявок"><table><thead><tr><th>Инструмент</th><th>Заявка</th><th>Цена</th><th>Кол-во</th><th>Статус</th><th></th></tr></thead><tbody></tbody></table></div>`;
+    <div class="chart-data-table" tabindex="0" aria-label="Список бумажных заявок"><table><thead><tr><th>Инструмент</th><th>Заявка</th><th>Цена</th><th>Кол-во</th><th>Статус</th><th></th></tr></thead><tbody></tbody></table></div>`);
   journal.querySelector('button')!.onclick = () => journal.close();
   document.body.append(ticket,journal);
   const feedLabel = journal.querySelector('#paper-order-feed')!;
@@ -81,17 +84,17 @@ export function mountPaperOrders(instrument: () => Instrument) {
     if (!journal.open || instrument() !== current) return;
     const feed = feeds.get(current);
     const [source,symbol] = instrumentParts(current);
-    const stamp = feed?.verified === undefined ? 'нет данных за этот сеанс' : utc(feed.verified);
-    const warning = feed?.interrupted === undefined ? '' : ' · Связь прервана, новые котировки не проверены';
-    feedLabel.textContent = `${symbol} · ${SOURCE_LABELS[source]} · Последняя проверенная котировка · ${stamp}${warning}`;
+    const stamp = feed?.verified === undefined ? uiText('нет данных за этот сеанс') : utc(feed.verified);
+    const warning = feed?.interrupted === undefined ? '' : uiText(' · Связь прервана, новые котировки не проверены');
+    feedLabel.textContent = uiPhrase`${symbol} · ${SOURCE_LABELS[source]} · Последняя проверенная котировка · ${stamp}${warning}`;
     if (!showGaps) return;
     const gaps = feed?.gaps ?? [];
     gapDetails.hidden = !gaps.length;
-    gapHeading.textContent = `Непроверенные интервалы за этот сеанс (${gaps.length})`;
+    gapHeading.textContent = uiPhrase`Непроверенные интервалы за этот сеанс (${gaps.length})`;
     gapList.replaceChildren(...gaps.map(gap => {
       const item = document.createElement('li');
-      const reason = gap.kind === 'candles' ? 'Свечи недоступны' : 'Котировки за время разрыва не проверены';
-      item.textContent = `${reason} · с ${utc(gap.from)} до ${utc(gap.to)}`;
+      const reason = gap.kind === 'candles' ? uiText('Свечи недоступны') : uiText('Котировки за время разрыва не проверены');
+      item.textContent = uiPhrase`${reason} · с ${utc(gap.from)} до ${utc(gap.to)}`;
       return item;
     }));
   }
@@ -115,10 +118,10 @@ export function mountPaperOrders(instrument: () => Instrument) {
   function renderJournal() {
     const body = journal.querySelector('tbody')!;
     body.replaceChildren();
-    if (!records.length) body.insertRow().insertCell().textContent = 'Нет бумажных заявок.';
+    if (!records.length) body.insertRow().insertCell().textContent = uiText('Нет бумажных заявок.');
     for (const order of [...records].reverse()) {
       const row = body.insertRow();
-      const status = {pending:'Ожидает',triggered:'Сработала',canceled:'Отменена'}[order.status];
+      const status = {pending:uiText('Ожидает'),triggered:uiText('Сработала'),canceled:uiText('Отменена')}[order.status];
       const [source,symbol] = instrumentParts(order.instrument);
       const feed = SOURCE_LABELS[source];
       for (const value of [`${symbol} · ${feed}`,orderName(order),format.format(order.price),format.format(order.quantity)]) {
@@ -131,14 +134,14 @@ export function mountPaperOrders(instrument: () => Instrument) {
           validTime(trigger.timestamp) && Number.isFinite(trigger.price)) {
         const detail = document.createElement('small');
         detail.className = 'paper-order-trigger';
-        const source = trigger.source === 'recovered' ? 'Восстановленное закрытие' : 'Новая котировка';
+        const source = trigger.source === 'recovered' ? uiText('Восстановленное закрытие') : uiText('Новая котировка');
         detail.textContent = `${source} · ${format.format(trigger.price)} · ${utc(trigger.timestamp)}`;
         state.append(detail);
       }
       const action = row.insertCell();
       if (order.status === 'pending') {
         const cancel = document.createElement('button');
-        cancel.type = 'button'; cancel.textContent = 'Отменить';
+        cancel.type = 'button'; cancel.textContent = uiText('Отменить');
         cancel.onclick = () => {
           save(records.map(item => item.id === order.id && item.status === 'pending' ? {...item,status:'canceled'} : item));
           renderJournal();

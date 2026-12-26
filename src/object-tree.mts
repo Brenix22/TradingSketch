@@ -1,3 +1,5 @@
+import { translate as uiText, localizedMarkup as uiMarkup, phrase as uiPhrase } from './i18n.ts';
+import { preferences } from './preferences.ts';
 import type { Drawing, Instrument } from './model.ts';
 import { actionIcon, type ActionIcon } from './chart-icons.mts';
 import { isContextKey, mountContextMenu, mountNameDialog, type MenuAction } from './context-menu.mts';
@@ -23,7 +25,7 @@ function treeRowKey(row: HTMLElement): TreeRoot {
 
 export function readLayout(instrument: string): Layout {
   try {
-    const raw = JSON.parse(localStorage.getItem(layoutKey(instrument)) ?? 'null');
+    const raw = JSON.parse(preferences.getItem(layoutKey(instrument)) ?? 'null');
     if (raw && Array.isArray(raw.folders) && Array.isArray(raw.order) && raw.parent && typeof raw.parent === 'object') {
       const folders = raw.folders.filter((folder: Folder) => folder && typeof folder.id === 'string' && /^[\w-]+$/.test(folder.id) &&
         typeof folder.name === 'string').map(({ id, name, collapsed, hidden, locked }: Folder) => ({
@@ -50,13 +52,13 @@ type TreeActions = {
 
 export function mountObjectTree(list: HTMLElement, instrument: () => Instrument, selection: () => Set<string>,
   actions: TreeActions) {
-  const menu = mountContextMenu('object-context-menu','Действия с объектами');
+  const menu = mountContextMenu('object-context-menu',uiText('Действия с объектами'));
   const nameDialog = mountNameDialog('object-name-dialog');
   const deleteDialog = document.createElement('dialog');
   deleteDialog.id = 'delete-drawing-group';
   deleteDialog.className = 'context-name-dialog';
   deleteDialog.setAttribute('aria-labelledby', 'delete-drawing-group-title');
-  deleteDialog.innerHTML = '<form method="dialog"><h2 id="delete-drawing-group-title"></h2><p></p><footer><button value="cancel" autofocus>Отмена</button><button class="dialog-save" value="delete">Удалить</button></footer></form>';
+  deleteDialog.innerHTML = uiMarkup('<form method="dialog"><h2 id="delete-drawing-group-title"></h2><p></p><footer><button value="cancel" autofocus>Отмена</button><button class="dialog-save" value="delete">Удалить</button></footer></form>');
   document.body.append(deleteDialog);
   const commands = document.createElement('div');
   commands.className = 'tree-commands';
@@ -80,7 +82,7 @@ export function mountObjectTree(list: HTMLElement, instrument: () => Instrument,
   let dropRow: HTMLElement | undefined;
   let renaming: { id: string; input: HTMLInputElement } | undefined;
   let deletion: { instrument: string; folder: string } | undefined;
-  const save = () => localStorage.setItem(layoutKey(current), JSON.stringify(layout));
+  const save = () => preferences.setItem(layoutKey(current), JSON.stringify(layout));
   function syncLayout() {
     const active = instrument();
     if (current === active) return;
@@ -109,10 +111,10 @@ export function mountObjectTree(list: HTMLElement, instrument: () => Instrument,
   }
   function askDelete(folder: Folder) {
     deletion = { instrument: current, folder: folder.id };
-    deleteDialog.querySelector('h2')!.textContent = `Удалить группу «${folder.name}»?`;
+    deleteDialog.querySelector('h2')!.textContent = uiPhrase`Удалить группу «${folder.name}»?`;
     const count = memberIds(folder).length;
-    deleteDialog.querySelector('p')!.textContent = count ? `Рисунков в группе: ${count}. Группу и рисунки можно восстановить одним действием «Отменить».`
-      : 'Группу можно восстановить действием «Отменить».';
+    deleteDialog.querySelector('p')!.textContent = count ? uiPhrase`Рисунков в группе: ${count}. Группу и рисунки можно восстановить одним действием «Отменить».`
+      : uiText('Группу можно восстановить действием «Отменить».');
     deleteDialog.returnValue = 'cancel';
     deleteDialog.showModal();
   }
@@ -135,7 +137,7 @@ export function mountObjectTree(list: HTMLElement, instrument: () => Instrument,
         target.folders = target.folders.filter(entry => entry.id !== folder.id);
         for (const id of assignments) if (target.parent[id] === folder.id) delete target.parent[id];
       }
-      localStorage.setItem(layoutKey(request.instrument), JSON.stringify(target));
+      preferences.setItem(layoutKey(request.instrument), JSON.stringify(target));
     });
   });
   const drawingOrder = () => [...new Set([...layout.order, ...nodes.keys()])].filter(id => nodes.has(id));
@@ -149,7 +151,7 @@ export function mountObjectTree(list: HTMLElement, instrument: () => Instrument,
       if (direction !== 'undo') return;
       const target = owner === current ? layout : readLayout(owner);
       target.order = [...new Set([...target.order, ...order])];
-      localStorage.setItem(layoutKey(owner), JSON.stringify(target));
+      preferences.setItem(layoutKey(owner), JSON.stringify(target));
     };
   }
   const defaultRoots = (): TreeRoot[] => [
@@ -179,7 +181,7 @@ export function mountObjectTree(list: HTMLElement, instrument: () => Instrument,
           if (parent && target.folders.some(folder => folder.id === parent)) target.parent[id] = parent;
           else delete target.parent[id];
         });
-        localStorage.setItem(layoutKey(owner), JSON.stringify(target));
+        preferences.setItem(layoutKey(owner), JSON.stringify(target));
         if (owner === current && owner === instrument() && ids.length) actions.refresh(ids);
       });
     };
@@ -207,11 +209,11 @@ export function mountObjectTree(list: HTMLElement, instrument: () => Instrument,
   function nextFolderName() {
     let suffix = layout.folders.length+1;
     while (layout.folders.some(folder => folder.name === `Группа ${suffix}`)) suffix++;
-    return `Группа ${suffix}`;
+    return uiPhrase`Группа ${suffix}`;
   }
-  const groupButton = command('Создать группу из выбранных объектов','folderAdd',() => createFolder([...selection()]));
-  const hideButton = command('Скрыть или показать выбранные объекты','eye',() => actions.toggle([...selection()],'hidden'));
-  const removeButton = command('Удалить выбранные объекты','trash',() => actions.remove([...selection()]));
+  const groupButton = command(uiText('Создать группу из выбранных объектов'),'folderAdd',() => createFolder([...selection()]));
+  const hideButton = command(uiText('Скрыть или показать выбранные объекты'),'eye',() => actions.toggle([...selection()],'hidden'));
+  const removeButton = command(uiText('Удалить выбранные объекты'),'trash',() => actions.remove([...selection()]));
   const folderTitle = (id: string) => list.querySelector<HTMLButtonElement>(`[data-folder="${id}"] .tree-folder-title`);
   function beginRename(folder: Folder) {
     if (current !== instrument() || !layout.folders.includes(folder)) return;
@@ -220,7 +222,7 @@ export function mountObjectTree(list: HTMLElement, instrument: () => Instrument,
     input.className = 'tree-folder-rename';
     input.maxLength = folderNameLimit;
     input.value = folder.name;
-    input.setAttribute('aria-label', 'Название группы');
+    input.setAttribute('aria-label', uiText('Название группы'));
     renaming = { id: folder.id, input };
     function finish(commit: boolean, focus: boolean) {
       if (renaming?.input !== input) return;
@@ -307,7 +309,7 @@ export function mountObjectTree(list: HTMLElement, instrument: () => Instrument,
       body.id = `tree-folder-children-${folder.id}`;
       body.className = 'tree-folder-children';
       const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'tree-folder-toggle';
-      const toggleLabel = `${folder.collapsed ? 'Развернуть' : 'Свернуть'} группу «${folder.name}»`;
+      const toggleLabel = uiPhrase`${folder.collapsed ? uiText('Развернуть') : uiText('Свернуть')} группу «${folder.name}»`;
       toggle.title = toggleLabel;
       toggle.setAttribute('aria-label', toggleLabel);
       toggle.setAttribute('aria-expanded', String(!folder.collapsed));
@@ -327,9 +329,9 @@ export function mountObjectTree(list: HTMLElement, instrument: () => Instrument,
       };
       header.append(toggle, renaming?.id === folder.id ? renaming.input : title);
       for (const [action, icon, text, pressed] of [
-        ['locked', folder.locked ? 'lock' : 'unlock', folder.locked ? 'Разблокировать группу' : 'Заблокировать группу', folder.locked],
-        ['hidden', hidden ? 'eyeOff' : 'eye', hidden ? 'Показать группу' : 'Скрыть группу', hidden],
-        ['delete', 'trash', 'Удалить группу', undefined]
+        ['locked', folder.locked ? 'lock' : 'unlock', folder.locked ? uiText('Разблокировать группу') : uiText('Заблокировать группу'), folder.locked],
+        ['hidden', hidden ? 'eyeOff' : 'eye', hidden ? uiText('Показать группу') : uiText('Скрыть группу'), hidden],
+        ['delete', 'trash', uiText('Удалить группу'), undefined]
       ] as const) {
         const button = document.createElement('button');
         button.type = 'button'; button.className = 'tree-folder-action'; button.dataset.groupAction = action;
@@ -357,12 +359,12 @@ export function mountObjectTree(list: HTMLElement, instrument: () => Instrument,
       const label = document.createElement('span');
       label.className = 'tree-indicator-label';
       label.textContent = indicator.label;
-      row.title = indicator.label + (indicator.hidden ? ' · скрыт' : '') + ' · Перетащите или нажмите Alt+↑/↓';
+      row.title = indicator.label + (indicator.hidden ? uiText(' · скрыт') : '') + uiText(' · Перетащите или нажмите Alt+↑/↓');
       row.append(icon, label);
       if (indicator.hidden) {
         const hidden = document.createElement('span');
         hidden.className = 'object-icon';
-        hidden.setAttribute('aria-label', 'Индикатор скрыт');
+        hidden.setAttribute('aria-label', uiText('Индикатор скрыт'));
         hidden.innerHTML = actionIcon('eyeOff');
         row.append(hidden);
       }
@@ -401,35 +403,35 @@ export function mountObjectTree(list: HTMLElement, instrument: () => Instrument,
     const items: MenuAction[] = [];
     const anchor = row?.querySelector<HTMLElement>('.object-select') ?? (folder
       ? list.querySelector<HTMLElement>(`[data-folder="${folder.id}"] .tree-folder-title`) : groupButton);
-    if (record || !folder) items.push({label:'Создать группу объектов',icon:'folderAdd',run:() => (ids.length
-      ? createFolder(ids) : nameDialog('Новая группа',nextFolderName(),name => createFolder([],name)))});
-    if (folder || record && ids.length === 1) items.push({label:'Переименовать',icon:'edit',run:() => {
+    if (record || !folder) items.push({label:uiText('Создать группу объектов'),icon:'folderAdd',run:() => (ids.length
+      ? createFolder(ids) : nameDialog(uiText('Новая группа'),nextFolderName(),name => createFolder([],name)))});
+    if (folder || record && ids.length === 1) items.push({label:uiText('Переименовать'),icon:'edit',run:() => {
       if (folder) beginRename(folder);
-      else if (record) nameDialog('Переименовать объект',record.name || anchor?.textContent?.trim() || '',name => actions.rename(record.id,name));
+      else if (record) nameDialog(uiText('Переименовать объект'),record.name || anchor?.textContent?.trim() || '',name => actions.rename(record.id,name));
     }});
     if (folder) {
       const hidden = isGroupHidden(folder);
-      if (ids.length) items.push({label:'Копировать',icon:'copy',separator:true,run:() => actions.copy(ids)});
+      if (ids.length) items.push({label:uiText('Копировать'),icon:'copy',separator:true,run:() => actions.copy(ids)});
       items.push(
-        {label:folder.locked ? 'Разблокировать группу' : 'Заблокировать группу',icon:folder.locked ? 'unlock' : 'lock',run:() => toggleFolder(folder,'locked')},
-        {label:hidden ? 'Показать группу' : 'Скрыть группу',icon:hidden ? 'eye' : 'eyeOff',disabled:!ids.length,run:() => toggleFolder(folder,'hidden')},
-        {label:'Удалить группу',icon:'trash',run:() => askDelete(folder)});
+        {label:folder.locked ? uiText('Разблокировать группу') : uiText('Заблокировать группу'),icon:folder.locked ? 'unlock' : 'lock',run:() => toggleFolder(folder,'locked')},
+        {label:hidden ? uiText('Показать группу') : uiText('Скрыть группу'),icon:hidden ? 'eye' : 'eyeOff',disabled:!ids.length,run:() => toggleFolder(folder,'hidden')},
+        {label:uiText('Удалить группу'),icon:'trash',run:() => askDelete(folder)});
     } else if (ids.length) {
       const editableLock = members.filter(item => !flags(item.id)?.locked);
       const allLocked = editableLock.every(item => item.locked);
       const allHidden = members.every(item => item.hidden || flags(item.id)?.hidden);
-      items.push({label:'Копировать',icon:'copy',separator:true,run:() => actions.copy(ids)},
-        {label:allLocked ? 'Разблокировать' : 'Заблокировать',icon:allLocked ? 'unlock' : 'lock',disabled:!editableLock.length,run:() => actions.toggle(ids,'locked')},
-        {label:allHidden ? 'Показать' : 'Скрыть',icon:allHidden ? 'eye' : 'eyeOff',run:() => actions.toggle(ids,'hidden')},
-        {label:'Удалить',icon:'trash',hint:'Del',run:() => actions.remove(ids)});
+      items.push({label:uiText('Копировать'),icon:'copy',separator:true,run:() => actions.copy(ids)},
+        {label:allLocked ? uiText('Разблокировать') : uiText('Заблокировать'),icon:allLocked ? 'unlock' : 'lock',disabled:!editableLock.length,run:() => actions.toggle(ids,'locked')},
+        {label:allHidden ? uiText('Показать') : uiText('Скрыть'),icon:allHidden ? 'eye' : 'eyeOff',run:() => actions.toggle(ids,'hidden')},
+        {label:uiText('Удалить'),icon:'trash',hint:'Del',run:() => actions.remove(ids)});
     }
-    if (folder) items.push({label:'Разгруппировать',icon:'folder',separator:true,run:() => {
+    if (folder) items.push({label:uiText('Разгруппировать'),icon:'folder',separator:true,run:() => {
       layout.folders = layout.folders.filter(item => item !== folder);
       for (const [id,parent] of Object.entries(layout.parent)) if (parent === folder.id) delete layout.parent[id];
       save(); actions.refresh(ids);
       if (anchor === document.activeElement || document.activeElement === document.body) list.focus({preventScroll:true});
     }});
-    if (record && ids.length === 1) items.push({label:'Настройки…',icon:'settings',separator:true,run:() => actions.edit(record)});
+    if (record && ids.length === 1) items.push({label:uiText('Настройки…'),icon:'settings',separator:true,run:() => actions.edit(record)});
     menu.open(anchor ?? list,x,y,items);
   }
   list.tabIndex = -1;
@@ -612,7 +614,7 @@ export function mountObjectTree(list: HTMLElement, instrument: () => Instrument,
       const target = owner === current ? layout : readLayout(owner);
       const next = { ...target, folders: target.folders.map(folder => legacyFolders.has(folder.id)
         ? { ...folder, hidden: direction === 'undo' } : folder) };
-      localStorage.setItem(layoutKey(owner), JSON.stringify(next));
+      preferences.setItem(layoutKey(owner), JSON.stringify(next));
       if (owner === current) layout = next;
     } : undefined;
     return { changes, replayGroup };

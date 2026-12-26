@@ -1,12 +1,15 @@
+import { SOURCE_LABELS } from './localized-market.mts';
+import { localizedMarkup as uiMarkup, translate as uiText, appLocale } from './i18n.ts';
+import { preferences } from './preferences.ts';
 import {conditionText,targetName} from './drawing-alert.ts';
 import { instrumentBadge } from './chart-icons.mts';
-import { SOURCE_LABELS, type Instrument, type SymbolName } from './model.ts';
+import {  type Instrument, type SymbolName } from './model.ts';
 import { conditions, frequencies, feedKey, type PriceAlert, type Snapshot, type Trigger, type Command } from './alerts.ts';
 import { intervalLabel } from './chart-controls.mts';
 
 export const symbolOf=(id:Instrument)=>id.split(':')[1] as SymbolName;
 export const market=(id:Instrument)=>symbolOf(id)+' · '+SOURCE_LABELS[id.split(':')[0] as keyof typeof SOURCE_LABELS];
-const format=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:16});
+const format=new Intl.NumberFormat(appLocale,{maximumFractionDigits:16});
 export const priceText=(value:number)=>format.format(value);
 const date=(v?:number)=>v?new Date(v).toLocaleString('ru-RU'):'—';
 const eventKey=(t:Trigger)=>[t.id,t.time,t.actual,t.direction].join(':');
@@ -55,10 +58,10 @@ export function mountAlertPanel(host:HTMLElement,actions:Actions) {
   const panel=document.getElementById('alerts-panel')!;
   const switcher=document.createElement('div');
   switcher.id='alert-switch';
-  switcher.innerHTML='<button aria-pressed="true">Оповещения</button><button aria-pressed="false">Журнал <span class="alert-count"></span></button>';
+  switcher.innerHTML=uiMarkup('<button aria-pressed="true">Оповещения</button><button aria-pressed="false">Журнал <span class="alert-count"></span></button>');
   document.getElementById('sidebar-title')!.after(switcher);
   const [rules,history]=switcher.querySelectorAll('button');
-  panel.innerHTML=`
+  panel.innerHTML=uiMarkup(`
     <div class="alert-tools"></div>
     <input type="search" placeholder="Поиск оповещений" aria-label="Поиск оповещений" hidden>
     <div class="alert-filters" hidden>
@@ -67,7 +70,7 @@ export function mountAlertPanel(host:HTMLElement,actions:Actions) {
       <label><input id="alert-tray" type="checkbox"> При закрытии оставаться в трее</label>
       <small>После выхода оповещения отключены. Пропущенные сделки не воспроизводятся.</small>
     </div>
-    <p role="status"></p><section id="alert-list"></section>`;
+    <p role="status"></p><section id="alert-list"></section>`);
   const tools=panel.querySelector<HTMLElement>('.alert-tools')!;
   const search=panel.querySelector('input')!;
   const filters=panel.querySelector<HTMLElement>('.alert-filters')!;
@@ -86,7 +89,7 @@ export function mountAlertPanel(host:HTMLElement,actions:Actions) {
   let journal=false, sorted=false, selected='';
   const seen=new Set<string>();
   try {
-    const saved:unknown=JSON.parse(localStorage.getItem('alert-seen')||'[]');
+    const saved:unknown=JSON.parse(preferences.getItem('alert-seen')||'[]');
     if(Array.isArray(saved)) for(const key of saved.slice(-500)) if(typeof key==='string') seen.add(key);
   } catch { /* A damaged read receipt must not prevent monitoring. */ }
   function updateCount(){
@@ -97,7 +100,7 @@ export function mountAlertPanel(host:HTMLElement,actions:Actions) {
   function markRead(events:Trigger[]){
     for (const event of events) seen.add(eventKey(event));
     while (seen.size>500) seen.delete(seen.values().next().value!);
-    try { localStorage.setItem('alert-seen',JSON.stringify([...seen])); } catch { /* Session only. */ }
+    try { preferences.setItem('alert-seen',JSON.stringify([...seen])); } catch { /* Session only. */ }
     updateCount();
   }
   function changePage(log:boolean) {
@@ -158,7 +161,7 @@ export function mountAlertPanel(host:HTMLElement,actions:Actions) {
     if (!snapshot) return;
     hideTip();
     tray.checked=snapshot.tray;
-    banner.textContent=snapshot.warning||(!snapshot.native?'Системные уведомления недоступны.':'');
+    banner.textContent=snapshot.warning||(!snapshot.native?uiText('Системные уведомления недоступны.'):'');
     if (journal&&!panel.hidden) markRead(snapshot.log);
     else updateCount();
     if (panel.hidden) return;
@@ -177,38 +180,38 @@ export function mountAlertPanel(host:HTMLElement,actions:Actions) {
       const symbol=symbolOf(a.instrument);
       if ('actual' in a) {
         row(a.id,a.instrument,a.name||a.detail||symbol+' '+(a.direction==='up'?'↑':'↓')+' '+priceText(a.price),
-          new Date(a.time).toLocaleTimeString('ru-RU'),market(a.instrument)+'\n'+date(a.time)+' · Цена '+priceText(a.actual)+'\n'+[a.detail,a.message].filter(Boolean).join('\n'),true,[]);
+          new Date(a.time).toLocaleTimeString('ru-RU'),market(a.instrument)+'\n'+date(a.time)+uiText(' · Цена ')+priceText(a.actual)+'\n'+[a.detail,a.message].filter(Boolean).join('\n'),true,[]);
         continue;
       }
       const filter=statusFilter.value;
       if (filter && !(filter==='triggered'?a.last:a.status===filter)) continue;
       const live=a.status==='active';
-      const status=a.detached?'Рисунок недоступен':live&&a.entered?'Вход · ожидание выхода':live?'Активно':'Остановлено — '+({paused:'пауза',triggered:'сработало',expired:'истёк срок',active:''})[a.status];
+      const status=a.detached?uiText('Рисунок недоступен'):live&&a.entered?uiText('Вход · ожидание выхода'):live?uiText('Активно'):uiText('Остановлено — ')+({paused:uiText('пауза'),triggered:uiText('сработало'),expired:uiText('истёк срок'),active:''})[a.status];
       const title=symbol+' '+conditionText(a)+' '+(a.target?targetName(a.target):priceText(a.price));
       const info=[a.name,title,market(a.instrument)+' · '+status,frequencies[a.frequency]+' · '+intervalLabel(a.interval),
-        live?snapshot.feeds[feedKey(a)]:'','Создано: '+date(a.created),a.last?'Сработало: '+date(a.last):'',a.message].filter(Boolean).join('\n');
-      const buttons=[control('edit','Изменить',()=>actions.edit(a)),control('copy','Копия',()=>actions.edit(a,true)),
-        control('delete','Удалить',()=>actions.remove(a))];
-      if (a.status!=='expired'&&!a.detached) buttons.unshift(control(live?'pause':'resume',live?'Пауза':'Включить',
+        live?snapshot.feeds[feedKey(a)]:'',uiText('Создано: ')+date(a.created),a.last?uiText('Сработало: ')+date(a.last):'',a.message].filter(Boolean).join('\n');
+      const buttons=[control('edit',uiText('Изменить'),()=>actions.edit(a)),control('copy',uiText('Копия'),()=>actions.edit(a,true)),
+        control('delete',uiText('Удалить'),()=>actions.remove(a))];
+      if (a.status!=='expired'&&!a.detached) buttons.unshift(control(live?'pause':'resume',live?uiText('Пауза'):uiText('Включить'),
         ()=>void actions.execute({op:live?'pause':'resume',id:a.id})));
       row(a.id,a.instrument,a.name||title,status,info,live,buttons);
     }
     if (!list.children.length) {
       const empty=document.createElement('p');
-      empty.textContent=journal?'Срабатываний нет':snapshot.alerts.length?'Ничего не найдено':'Нажмите + или Alt+A на графике';
+      empty.textContent=journal?uiText('Срабатываний нет'):snapshot.alerts.length?uiText('Ничего не найдено'):uiText('Нажмите + или Alt+A на графике');
       list.append(empty);
     }
     list.scrollTop=previous;
   }
-  const create=control('add','Создать оповещение · Alt+A',actions.create);
+  const create=control('add',uiText('Создать оповещение · Alt+A'),actions.create);
   create.id='alert-new';
-  const sort=control('sort','Сортировать по рынку',()=>{
+  const sort=control('sort',uiText('Сортировать по рынку'),()=>{
     sorted=!sorted;sort.setAttribute('aria-pressed',String(sorted));render();
   });
-  tools.append(create,control('search','Поиск',()=>{
+  tools.append(create,control('search',uiText('Поиск'),()=>{
     search.hidden=!search.hidden;
     if (search.hidden) {search.value='';render();} else search.focus();
-  }),sort,control('more','Фильтры и настройки',()=>{filters.hidden=!filters.hidden;}));
+  }),sort,control('more',uiText('Фильтры и настройки'),()=>{filters.hidden=!filters.hidden;}));
   for (const s of [symbolFilter,statusFilter,search]) s.oninput=()=>render();
   tray.onchange=async()=>{if (!await actions.execute({op:'tray',value:tray.checked})) tray.checked=!!snapshot?.tray;};
   rules.onclick=()=>changePage(false);
@@ -220,13 +223,13 @@ export function mountAlertPanel(host:HTMLElement,actions:Actions) {
   bell.onclick=()=>tab.click();
   function notify(e:Trigger,a?:PriceAlert){
     const card=document.createElement('article');
-    card.innerHTML=`<aside>${alertIcon('clock')}</aside><strong>Оповещение для <b></b></strong>
-      <button aria-label="Закрыть">×</button><p></p><button class="edit-alert">Изменить оповещение</button><time></time>`;
+    card.innerHTML=uiMarkup(`<aside>${alertIcon('clock')}</aside><strong>Оповещение для <b></b></strong>
+      <button aria-label="Закрыть">×</button><p></p><button class="edit-alert">Изменить оповещение</button><time></time>`);
     card.querySelector('b')!.append(coin(e.instrument),symbolOf(e.instrument));
     const message=card.querySelector('p')!;
     message.textContent=symbolOf(e.instrument)+' '+(e.detail??conditions[a?.condition??'both'])+' '+priceText(e.price);
     if(e.message) message.append(document.createElement('br'),e.message);
-    card.title=market(e.instrument)+' · '+(e.name||'Цена')+' · '+priceText(e.actual);
+    card.title=market(e.instrument)+' · '+(e.name||uiText('Цена'))+' · '+priceText(e.actual);
     card.querySelector('time')!.textContent=new Date(e.time).toLocaleTimeString('ru-RU');
     const dismiss=()=>{card.remove();markRead([e]);};
     card.querySelector('button')!.onclick=dismiss;

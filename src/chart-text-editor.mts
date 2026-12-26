@@ -1,3 +1,4 @@
+import { translate as uiText } from './i18n.ts';
 import type { Chart } from 'klinecharts';
 import { notePadding, noteTextLayout, noteWrapWidth } from './drawing-tools.ts';
 import { noteStyle } from './drawing-settings.ts';
@@ -8,8 +9,8 @@ export function mountChartTextEditor(chart: Chart, host: HTMLElement) {
   const field = document.createElement('textarea');
   field.id = 'note-input';
   field.className = 'chart-text-editor';
-  field.placeholder = 'Добавьте текст';
-  field.setAttribute('aria-label','Текст на графике');
+  field.placeholder = uiText('Добавьте текст');
+  field.setAttribute('aria-label',uiText('Текст на графике'));
   field.hidden = true;
   content.append(field);
 

@@ -1,6 +1,7 @@
+import { translate as uiText, phrase as uiPhrase, appLocale, localizedMarkup as uiMarkup } from './i18n.ts';
 import { DRAWING_TOOLS } from './drawing-tools.ts';
 import { setSwatch, swatchColor, translucent } from './drawing-palette.mts';
-import { marketError } from './market-errors.ts';
+import { displayedMarketError as marketError } from './market-errors.ts';
 import { drawingDefaults, mountTemplates, saveDefault } from './drawing-templates.mts';
 import { mountInspectorTabs, mountLevelControls } from './drawing-inspector.mts';
 import { isFib, noteSettings, noteStyle, zoneSettings } from './drawing-settings.ts';
@@ -10,8 +11,8 @@ import { calculatePosition, DEFAULT_POSITION_SETTINGS, isPositionKind, normalize
 
 const get = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const tools = new Map(DRAWING_TOOLS.map(tool => [tool.id, tool]));
-const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 8 });
-const ratio = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+const number = new Intl.NumberFormat(appLocale, { maximumFractionDigits: 8 });
+const ratio = new Intl.NumberFormat(appLocale, { maximumFractionDigits: 2 });
 const styleDefaults: DrawingStyle = { ...DEFAULT_DRAWING_STYLE, fontSize: 12, labels: true,
   riskColor: '#df827a', rewardColor: '#64c4a7' };
 
@@ -30,11 +31,11 @@ export function positionSummary(drawing: Drawing, instrument: Instrument): [stri
   const result = calculatePosition(drawing.kind, drawing.anchors, settings, spec);
   const amount = (value: number) => `${number.format(value)} ${spec.currency}`;
   const entries: [string, string][] = [
-    ['Количество', number.format(result.quantity)], ['Риск', amount(result.monetaryRisk)],
-    ['Валовая прибыль', amount(result.grossProfit)], ['Прибыль / риск', `${ratio.format(result.rewardToRisk)}:1`]
+    [uiText('Количество'), number.format(result.quantity)], [uiText('Риск'), amount(result.monetaryRisk)],
+    [uiText('Валовая прибыль'), amount(result.grossProfit)], [uiText('Прибыль / риск'), `${ratio.format(result.rewardToRisk)}:1`]
   ];
-  if (settings.feePercent > 0) entries.push(['Чистая прибыль', amount(result.netProfit)],
-    ['Комиссии при выходе по стопу', amount(result.stopFees)], ['Комиссии при выходе по цели', amount(result.targetFees)]);
+  if (settings.feePercent > 0) entries.push([uiText('Чистая прибыль'), amount(result.netProfit)],
+    [uiText('Комиссии при выходе по стопу'), amount(result.stopFees)], [uiText('Комиссии при выходе по цели'), amount(result.targetFees)]);
   return entries;
 }
 
@@ -66,8 +67,8 @@ export function mountDrawingProperties(editor: DrawingEditor) {
   const addPoint = document.createElement('button');
   const removePoint = document.createElement('button');
   addPoint.type = removePoint.type = 'button';
-  addPoint.textContent = 'Добавить точку';
-  removePoint.textContent = 'Удалить последнюю';
+  addPoint.textContent = uiText('Добавить точку');
+  removePoint.textContent = uiText('Удалить последнюю');
   pathActions.append(addPoint, removePoint);
   fields.after(pathActions);
   const feedback = get('object-error');
@@ -79,7 +80,7 @@ export function mountDrawingProperties(editor: DrawingEditor) {
   dialog.setAttribute('aria-labelledby', heading.id);
   const settings = document.createElement('div');
   settings.className = 'drawing-editor-settings';
-  settings.innerHTML = `
+  settings.innerHTML = uiMarkup(`
     <fieldset class="drawing-appearance"><legend>Стиль</legend>
       <div class="drawing-style-grid">
         <label>Цвет линии <input id="drawing-line-color" type="color"></label>
@@ -119,7 +120,7 @@ export function mountDrawingProperties(editor: DrawingEditor) {
       </div>
       <p class="position-estimate-note" id="position-instrument-rules"></p>
       <dl class="position-output" id="position-properties-summary" aria-label="Расчёт позиции"></dl>
-    </fieldset>`;
+    </fieldset>`);
   get('drawing-settings-mount').append(settings);
   const levelSection = document.createElement('div');
   settings.prepend(levelSection);
@@ -226,7 +227,7 @@ export function mountDrawingProperties(editor: DrawingEditor) {
     const position = isPositionKind(item.kind);
     const points = anchors.map(readAnchor);
     if (points.some(anchor => !Number.isSafeInteger(anchor.timestamp) || anchor.timestamp <= 0 || !Number.isFinite(anchor.value))) {
-      throw new Error('Введите корректные время и цену для каждой точки.');
+      throw new Error(uiText('Введите корректные время и цену для каждой точки.'));
     }
     const values = { name: name.value.trim(), text: note.value.trim(), style, anchors: points };
     if (position && isPositionKind(item.kind)) {
@@ -257,7 +258,7 @@ export function mountDrawingProperties(editor: DrawingEditor) {
     sampleText.hidden = !style.labels;
     sampleText.style.color = style.textColor;
     sampleText.style.fontSize = `${style.fontSize}px`;
-    sampleText.textContent = note.value.trim() || (position ? 'Вход' : 'Подпись объекта');
+    sampleText.textContent = note.value.trim() || (position ? uiText('Вход') : uiText('Подпись объекта'));
     try {
       const values = readProperties(item, style);
       editor.preview(item, values);
@@ -292,9 +293,9 @@ export function mountDrawingProperties(editor: DrawingEditor) {
     const row = document.createElement('div');
     row.className = 'object-anchor-row';
     if (!position || index === 0 || index === 3) row.append(anchorInput(index, 'time',
-      position ? (index === 0 ? 'Начало' : 'Конец') : `Время точки ${index + 1}`, new Date(anchor.timestamp).toISOString().slice(0, -1)));
+      position ? (index === 0 ? uiText('Начало') : uiText('Конец')) : uiPhrase`Время точки ${index + 1}`, new Date(anchor.timestamp).toISOString().slice(0, -1)));
     if (!position || index !== 3) row.append(anchorInput(index, 'price',
-      position ? ['Цена входа', 'Стоп-лосс', 'Тейк-профит'][index] : `Цена точки ${index + 1}`, String(anchor.value)));
+      position ? [uiText('Цена входа'), uiText('Стоп-лосс'), uiText('Тейк-профит')][index] : uiPhrase`Цена точки ${index + 1}`, String(anchor.value)));
     return row;
   }
 
@@ -335,12 +336,12 @@ export function mountDrawingProperties(editor: DrawingEditor) {
     const tool = tools.get(item.kind);
     const position = isPositionKind(item.kind);
     const filled = Boolean(tool?.filled);
-    heading.textContent = position ? `Настройки: ${tool?.label}` : (tool?.label ?? item.kind);
+    heading.textContent = position ? uiPhrase`Настройки: ${tool?.label}` : (tool?.label ?? item.kind);
     const grid = settings.querySelector('.drawing-style-grid')!;
     const zone = item.kind === 'zone';
     const chartText = item.kind === 'note';
     dialog.dataset.kind = item.kind;
-    submit.textContent = chartText ? 'ОК' : 'Сохранить рисунок';
+    submit.textContent = chartText ? uiText('ОК') : uiText('Сохранить рисунок');
     const textTab = chartText || zone || item.kind === 'level' || item.kind === 'horizontalRay';
     get('tab-style').hidden = chartText;
     get('tab-coordinates').hidden = item.kind === 'marker' || (chartText && !placement);
@@ -366,7 +367,7 @@ export function mountDrawingProperties(editor: DrawingEditor) {
     name.placeholder = tool?.label ?? item.kind;
     note.value = item.text;
     note.required = chartText;
-    get('object-note-label').textContent = chartText ? 'Текст на графике' : 'Текст подписи';
+    get('object-note-label').textContent = chartText ? uiText('Текст на графике') : uiText('Текст подписи');
     get('object-note-label').classList.toggle('sr-only',chartText);
     get('object-opacity-field').hidden = true;
     get('drawing-fill-field').hidden = !chartText && (!filled || position);
@@ -378,7 +379,7 @@ export function mountDrawingProperties(editor: DrawingEditor) {
     for (const [key, input] of Object.entries(positionInputs)) input.value = String((item.position ?? DEFAULT_POSITION_SETTINGS)[key as keyof PositionSettings]);
     if (position) {
       const { tickSize, quantityStep, multiplier, currency } = positionSpec(editor.instrument());
-      get('position-instrument-rules').textContent = `Расчёт в ${currency}. Шаг цены ${number.format(tickSize)}, шаг количества ${number.format(quantityStep)}, множитель ${number.format(multiplier)}.`;
+      get('position-instrument-rules').textContent = uiPhrase`Расчёт в ${currency}. Шаг цены ${number.format(tickSize)}, шаг количества ${number.format(quantityStep)}, множитель ${number.format(multiplier)}.`;
     }
     applyStyle(item.style);
     fields.replaceChildren(...(item.kind === 'marker' ? [] : anchors.map((anchor, index) => anchorRow(anchor, index, position))));
@@ -417,13 +418,13 @@ export function mountDrawingProperties(editor: DrawingEditor) {
     if (!editing || !styleInputs.fontSize.checkValidity() || !opacity.checkValidity()) return;
     try {
       saveDefault(editing.kind, { style: readStyle() });
-      get('drawing-default-status').textContent = 'Настройки инструмента сохранены.';
+      get('drawing-default-status').textContent = uiText('Настройки инструмента сохранены.');
     } catch (error) { showError(error); }
   });
   get('drawing-reset-style').addEventListener('click', () => {
     if (!editing) return;
     applyStyle(drawingDefaults(editing.kind).style);
-    get('drawing-default-status').textContent = 'Настройки инструмента восстановлены.';
+    get('drawing-default-status').textContent = uiText('Настройки инструмента восстановлены.');
     preview();
   });
   cancel.addEventListener('click', () => dialog.close());

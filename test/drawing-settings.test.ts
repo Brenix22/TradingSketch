@@ -43,7 +43,7 @@ test('custom retracement ratio projects from the end of the move and spans the v
   assert.equal(figures.length, 2);
   assert.deepEqual(figures[0].attrs, { coordinates: [{ x: 0, y: 25 }, { x: 400, y: 25 }] });
   assert.deepEqual(figures[0].styles, { color: '#13579a' });
-  assert.equal((figures[1].attrs as {text: string}).text, '-0,25');
+  assert.equal((figures[1].attrs as {text: string}).text, '-0.25');
 });
 
 test('reverse levels, independent trend style and label visibility all change geometry', () => {

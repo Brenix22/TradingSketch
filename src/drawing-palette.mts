@@ -1,3 +1,4 @@
+import { translate as uiText, localizedMarkup as uiMarkup } from './i18n.ts';
 const colors = `ffffff dbdbdb b8b8b8 9c9c9c 808080 636363 464646 222222 111111 000000
 f23645 ff9800 ffeb3b 4caf50 089981 00bcd4 2962ff 673ab7 9c27b0 e91e63
 fccbcd ffe0b2 fff9c4 c8e6c9 ace5dc b2ebf2 bbd9fb d1c4e9 e1bee7 f8bbd0
@@ -26,8 +27,8 @@ export function mountDrawingPalette() {
   menu.id = 'drawing-palette';
   menu.popover = 'auto';
   menu.setAttribute('role','dialog');
-  menu.setAttribute('aria-label','Цвет и прозрачность');
-  menu.innerHTML = '<div class="swatches"></div><label class="custom-color">Свой цвет <input type="text" maxlength="7" placeholder="#RRGGBB" aria-label="Код цвета"></label><label class="alpha">Прозрачность <output></output><input type="range" min="0" max="100" step="1" aria-label="Прозрачность"></label>';
+  menu.setAttribute('aria-label',uiText('Цвет и прозрачность'));
+  menu.innerHTML = uiMarkup('<div class="swatches"></div><label class="custom-color">Свой цвет <input type="text" maxlength="7" placeholder="#RRGGBB" aria-label="Код цвета"></label><label class="alpha">Прозрачность <output></output><input type="range" min="0" max="100" step="1" aria-label="Прозрачность"></label>');
   const grid = menu.querySelector<HTMLElement>('.swatches')!;
   const custom = menu.querySelector<HTMLInputElement>('input[type=text]')!;
   const slider = menu.querySelector<HTMLInputElement>('input[type=range]')!;
@@ -53,7 +54,7 @@ export function mountDrawingPalette() {
   for (const color of colors) {
     const button = document.createElement('button');
     button.type = 'button'; button.value = color; button.style.backgroundColor = color;
-    button.title = color; button.setAttribute('aria-label', 'Цвет ' + color);
+    button.title = color; button.setAttribute('aria-label', uiText('Цвет ') + color);
     button.onclick = () => change(color, slider.value);
     grid.append(button);
   }

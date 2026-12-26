@@ -1,3 +1,5 @@
+import { translate as uiText, localizedMarkup as uiMarkup, appLocale } from './i18n.ts';
+import { preferences } from './preferences.ts';
 import {rsiOptions,type RsiOptions} from './rsi.ts';
 import {rsiRenderer} from './rsi-draw.mts';
 import {mapperOptions,type MapperOptions,type MapperRow} from './structure-mapper.ts';
@@ -16,12 +18,12 @@ import type { Chart } from 'klinecharts';
 import { setSwatch, swatchColor } from './drawing-palette.mts';
 
 const catalog = {
-  CUSTOM: {label:'Свой индикатор',color:'#2962ff',length:0,pane:'separate'},
-  MA: { label: 'Простая скользящая средняя', color: '#efbc84', length: 20, pane: 'candle_pane' },
-  EMA: { label: 'Экспоненциальная скользящая средняя', color: '#9ec0ec', length: 20, pane: 'candle_pane' },
-  RSI: { label: 'Индекс относительной силы', color: '#7e57c2', length: 14, pane: 'separate' },
+  CUSTOM: {label:uiText('Свой индикатор'),color:'#2962ff',length:0,pane:'separate'},
+  MA: { label: uiText('Простая скользящая средняя'), color: '#efbc84', length: 20, pane: 'candle_pane' },
+  EMA: { label: uiText('Экспоненциальная скользящая средняя'), color: '#9ec0ec', length: 20, pane: 'candle_pane' },
+  RSI: { label: uiText('Индекс относительной силы'), color: '#7e57c2', length: 14, pane: 'separate' },
   MAPPER: {label:'Structure Mapper (SANCHO_DT)',color:'#1b5e20',length:5,pane:'candle_pane'},
-  VOL: { label: 'Объём', color: '#92d2cc', length: 0, pane: 'volume' }
+  VOL: { label: uiText('Объём'), color: '#92d2cc', length: 0, pane: 'volume' }
 };
 type Kind = keyof typeof catalog;
 export type Indicator = { id: string; kind: Kind; mapper?:MapperOptions; rsi?:RsiOptions; view?:IndicatorView; study?:StudyData; length: number; color: string; downColor?: string; hidden?: boolean };
@@ -57,7 +59,7 @@ export function separatePanes(items:Indicator[]){
 export function fitIndicators(chart:Chart,items:Indicator[],height:number){
   fitPanes(chart,separatePanes(items),height);
 }
-const displayName = (kind: Kind) => kind === 'MAPPER'?catalog.MAPPER.label:kind === 'VOL' ? 'Объём' : kind === 'MA' ? 'SMA' : kind;
+const displayName = (kind: Kind) => kind === 'MAPPER'?catalog.MAPPER.label:kind === 'VOL' ? uiText('Объём') : kind === 'MA' ? 'SMA' : kind;
 
 function isKind(value: unknown): value is Kind {
   return typeof value === 'string' && Object.hasOwn(catalog, value);
@@ -106,9 +108,9 @@ export function normalizeIndicators(raw: unknown, legacyMa = false): Indicator[]
 
 function readIndicators(): Indicator[] {
   let raw: unknown;
-  try { raw = JSON.parse(localStorage.getItem(preference) ?? 'null'); }
+  try { raw = JSON.parse(preferences.getItem(preference) ?? 'null'); }
   catch { /* Keep the legacy defaults if the file is unreadable. */ }
-  return normalizeIndicators(raw, localStorage.getItem('show-ma-20') === 'true');
+  return normalizeIndicators(raw, preferences.getItem('show-ma-20') === 'true');
 }
 
 function argumentsOf(item:Indicator){
@@ -166,7 +168,7 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
   dialog.id = 'indicators-dialog';
   dialog.className = 'indicator-dialog';
   dialog.setAttribute('aria-labelledby', 'indicator-heading');
-  dialog.innerHTML = `<header><h2 id="indicator-heading">Индикаторы</h2><button id="indicator-close" type="button" class="icon-button" aria-label="Закрыть индикаторы">×</button></header>
+  dialog.innerHTML = uiMarkup(`<header><h2 id="indicator-heading">Индикаторы</h2><button id="indicator-close" type="button" class="icon-button" aria-label="Закрыть индикаторы">×</button></header>
     <div class="study-browse"><input type="search" placeholder="Поиск" id="study-search" aria-label="Поиск индикаторов">
       <div class="study-browser"><nav>
         <button data-group="all">Все индикаторы</button>
@@ -178,7 +180,7 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
         <button id="study-resume">Открыть редактор</button>
       </nav><div class="study-list"></div></div></div>
     <div id="active-indicators" aria-label="Активные индикаторы"></div>
-    <p id="indicator-feedback" role="status" hidden></p>`;
+    <p id="indicator-feedback" role="status" hidden></p>`);
   document.body.append(dialog);
   const container = dialog.querySelector<HTMLElement>('#active-indicators')!;
   dialog.querySelector('.study-browser')!.append(container);
@@ -232,8 +234,8 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
     const average = items.get(quickId);
     quick.setAttribute('aria-pressed', String(Boolean(average)));
     quick.textContent = `MA ${average?.length ?? 20}`;
-    localStorage.setItem(preference, JSON.stringify([...items.values()]));
-    localStorage.setItem('show-ma-20', String(Boolean(average)));
+    preferences.setItem(preference, JSON.stringify([...items.values()]));
+    preferences.setItem('show-ma-20', String(Boolean(average)));
     onChange?.();
   }
   function save(): void {
@@ -242,7 +244,7 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
   }
 
   function add(item: Indicator): boolean {
-    if (!configure(item, true)) { notify('Не удалось добавить индикатор.'); return false; }
+    if (!configure(item, true)) { notify(uiText('Не удалось добавить индикатор.')); return false; }
     items.set(item.id, item);
     if(!restoring&&paneFor(item)!=='candle_pane')fitIndicators(chart,[...items.values()],plot.clientHeight);
     return true;
@@ -264,7 +266,7 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
     if(recreate)chart.removeIndicator({id:item.id});
     if (!configure(item, recreate)) {
       if(recreate)configure(prior,true);
-      notify('Не удалось обновить индикатор.');
+      notify(uiText('Не удалось обновить индикатор.'));
       return false;
     }
     items.set(item.id, item);
@@ -276,18 +278,18 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
 
   function apply(study:StudyData,target?:string){
     const previous=target?items.get(target):undefined;
-    if(target&&!previous)throw Error('Индикатор уже удалён. Добавьте его заново.');
+    if(target&&!previous)throw Error(uiText('Индикатор уже удалён. Добавьте его заново.'));
     if(previous?.study && study.source===previous.study.source)study={...previous.study,...study};
     const compiled=program(study);
     const base:Indicator={id:target??crypto.randomUUID(),kind:'CUSTOM',length:0,color:compiled.plots[0]?.color??catalog.CUSTOM.color,study};
     const item=previous?{...base,view:previous.view}:withDefaults(base);
     if(previous&&paneFor(previous)===paneFor(item)){
-      if(!update(item))throw Error('Не удалось обновить индикатор.');
+      if(!update(item))throw Error(uiText('Не удалось обновить индикатор.'));
     }else{
       if(previous)chart.removeIndicator({id:previous.id});
       if(!add(item)){
         if(previous)configure(previous,true);
-        throw Error('Не удалось добавить индикатор.');
+        throw Error(uiText('Не удалось добавить индикатор.'));
       }
       save();
     }
@@ -299,7 +301,7 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
   const results=dialog.querySelector<HTMLElement>('.study-list')!;
   const favorites=new Set<string>();
   try{
-    const list=JSON.parse(localStorage.getItem('study-favorites')??'[]');
+    const list=JSON.parse(preferences.getItem('study-favorites')??'[]');
     if(Array.isArray(list))for(const id of list)favorites.add(id);
   }catch{/* Empty on first use. */}
   function leave(action:()=>void){
@@ -329,19 +331,19 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
         b.textContent=text;b.title=tip;b.setAttribute('aria-label',tip);b.onclick=fn;
         row.append(b);return b;
       };
-      action(favorites.has(id)?'★':'☆','Избранное · '+title,()=>{
+      action(favorites.has(id)?'★':'☆',uiText('Избранное · ')+title,()=>{
         if(favorites.has(id))favorites.delete(id);else favorites.add(id);
-        localStorage.setItem('study-favorites',JSON.stringify([...favorites]));gallery();
+        preferences.setItem('study-favorites',JSON.stringify([...favorites]));gallery();
       }).classList.toggle('starred',favorites.has(id));
-      action(title,'Добавить на график · '+title,()=>{
-        try{addOne();notify('Добавлено · '+title+'   ·   На графике '+items.size);}
+      action(title,uiText('Добавить на график · ')+title,()=>{
+        try{addOne();notify(uiText('Добавлено · ')+title+uiText('   ·   На графике ')+items.size);}
         catch(error){notify((error as Error).message);}
       }).className='study-add';
       const small=document.createElement('small');small.textContent=label;row.append(small);
       if(edit){
-        action('</>','Открыть в редакторе',edit);
-        action('×','Удалить из библиотеки',()=>{
-          if(window.confirm('Удалить «'+title+'» из библиотеки? Экземпляры на графиках сохранятся.')){
+        action('</>',uiText('Открыть в редакторе'),edit);
+        action('×',uiText('Удалить из библиотеки'),()=>{
+          if(window.confirm(uiText('Удалить «')+title+uiText('» из библиотеки? Экземпляры на графиках сохранятся.'))){
             erase(id);favorites.delete(id);gallery();
           }
         });
@@ -349,21 +351,21 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
       results.append(row);
     }
     if(category!=='built')for(const file of library()){
-      entry(file.id,file.name,'Мои индикаторы',()=>apply({libraryId:file.id,source:file.source}),()=>leave(()=>editor.open(file)));
+      entry(file.id,file.name,uiText('Мои индикаторы'),()=>apply({libraryId:file.id,source:file.source}),()=>leave(()=>editor.open(file)));
     }
     if(category!=='mine')for(const kind of Object.keys(catalog) as Kind[]){
       if(kind==='CUSTOM')continue;
       const {label,length,color}=catalog[kind];
-      entry(kind,label,kind==='MAPPER'?'Структура рынка · HH HL LH LL':kind==='MA'?'SMA · MA':kind,()=>{
-        if(!add(withDefaults({id:crypto.randomUUID(),kind,length,color,...(kind==='MAPPER'?{mapper:mapperOptions()}:{})})))throw Error('Не удалось добавить индикатор.');
+      entry(kind,label,kind==='MAPPER'?uiText('Структура рынка · HH HL LH LL'):kind==='MA'?'SMA · MA':kind,()=>{
+        if(!add(withDefaults({id:crypto.randomUUID(),kind,length,color,...(kind==='MAPPER'?{mapper:mapperOptions()}:{})})))throw Error(uiText('Не удалось добавить индикатор.'));
         save();
       });
     }
     if(!results.children.length){
       const empty=document.createElement('div');
       empty.className='study-empty';
-      empty.innerHTML='<svg width="62" height="62" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="12" width="48" height="40" rx="6"/><path d="M8 22h48M24 31l-6 6 6 6m16-12 6 6-6 6M34 28l-5 18"/></svg><strong></strong><button>Создать индикатор</button>';
-      empty.querySelector('strong')!.textContent=search.value?'Ничего не найдено':category==='fav'?'Отметьте индикатор звёздочкой':'У вас пока нет сохранённых индикаторов';
+      empty.innerHTML=uiMarkup('<svg width="62" height="62" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="12" width="48" height="40" rx="6"/><path d="M8 22h48M24 31l-6 6 6 6m16-12 6 6-6 6M34 28l-5 18"/></svg><strong></strong><button>Создать индикатор</button>');
+      empty.querySelector('strong')!.textContent=search.value?uiText('Ничего не найдено'):category==='fav'?uiText('Отметьте индикатор звёздочкой'):uiText('У вас пока нет сохранённых индикаторов');
       empty.querySelector('button')!.onclick=()=>leave(editor.create);
       results.append(empty);
     }
@@ -416,15 +418,15 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
     });
     if(calc.conditions.length){
       const summary=document.createElement('details'),title=document.createElement('summary');
-      title.textContent='Условия сигналов · '+calc.conditions.length;
+      title.textContent=uiText('Условия сигналов · ')+calc.conditions.length;
       summary.append(title);
       for(const c of calc.conditions){
         const field=document.createElement('p');field.textContent=c.title+' — '+c.message;summary.append(field);
       }
-      summary.append('Условия вычисляются на графике. Уведомления для них пока недоступны.');
+      summary.append(uiText('Условия вычисляются на графике. Уведомления для них пока недоступны.'));
       row.append(summary);
     }
-    const check=document.createElement('input');check.type='checkbox';check.checked=!item.hidden;field('Показывать на графике',check);
+    const check=document.createElement('input');check.type='checkbox';check.checked=!item.hidden;field(uiText('Показывать на графике'),check);
     row.insertAdjacentHTML('beforeend','<button type="button" data-code>Исходный код</button><button type="submit">Применить</button><button type="button" data-remove>Удалить</button>');
     row.querySelector<HTMLButtonElement>('[data-code]')!.onclick=()=>leave(()=>editor.edit(study,item.id));
     row.onsubmit=e=>{
@@ -434,7 +436,7 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
         const next={...study,settings,palette:colors.map(input=>swatchColor(input))};
         const color=program(next).plots[0]?.color??catalog.CUSTOM.color;
         if(!update({...item,study:next,color,hidden:!check.checked}))return;
-        if(focusedId)dialog.close();else{gallery();notify('Настройки сохранены.');}
+        if(focusedId)dialog.close();else{gallery();notify(uiText('Настройки сохранены.'));}
       }catch(error){notify((error as Error).message);}
     };
   }
@@ -444,7 +446,7 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
     if (!items.size) {
       const empty = document.createElement('p');
       empty.className = 'indicator-empty';
-      empty.textContent = 'Добавьте индикатор.';
+      empty.textContent = uiText('Добавьте индикатор.');
       container.append(empty);
     }
     for (const item of items.values()) {
@@ -455,18 +457,18 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
       row.dataset.indicatorId = item.id;
       if(item.kind==='MAPPER'){
         const title=document.createElement('strong');title.textContent=catalog.MAPPER.label;row.append(title);
-        const toggle=document.createElement('button');toggle.type='button';toggle.textContent=item.hidden?'Показать':'Скрыть';
+        const toggle=document.createElement('button');toggle.type='button';toggle.textContent=item.hidden?uiText('Показать'):uiText('Скрыть');
         toggle.onclick=()=>{update({...item,hidden:!item.hidden});gallery();};
         row.append(toggle);
         row.insertAdjacentHTML('beforeend','<button type="button" data-remove>Удалить</button>');
       }else if(item.study)studyRow(item,row);
       else {
-        row.innerHTML = `<strong>${catalog[item.kind].label}</strong>
+        row.innerHTML = uiMarkup(`<strong>${catalog[item.kind].label}</strong>
           <label${item.kind === 'VOL' ? ' hidden' : ''}>Период <input type="number" min="1" max="500" step="1" value="${item.length}" ${item.kind === 'VOL' ? 'disabled' : 'required'}></label>
-          <label>${item.kind === 'VOL' ? 'Растущий' : 'Цвет'} <input type="color" data-up></label>
+          <label>${item.kind === 'VOL' ? uiText('Растущий') : uiText('Цвет')} <input type="color" data-up></label>
           ${item.kind === 'VOL' ? '<label>Нисходящий <input type="color" data-down></label>' : ''}
           <label class="indicator-visibility"><input type="checkbox" data-visible> Показывать на графике</label>
-          <button type="submit">Применить</button><button type="button" data-remove>Удалить</button>`;
+          <button type="submit">Применить</button><button type="button" data-remove>Удалить</button>`);
         const length = row.querySelector<HTMLInputElement>('[type=number]')!;
         const color = row.querySelector<HTMLInputElement>('[data-up]')!;
         const down = row.querySelector<HTMLInputElement>('[data-down]');
@@ -484,7 +486,7 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
           }
           if (!update(next)) return;
           if (focusedId) dialog.close();
-          else notify('Настройки индикатора сохранены.');
+          else notify(uiText('Настройки индикатора сохранены.'));
         });
       }
       row.querySelector('[data-remove]')!.addEventListener('click', () => {
@@ -492,10 +494,10 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
         if (focusedId) { dialog.close(); return; }
         gallery();
         search.focus();
-        notify('Индикатор удалён.');
+        notify(uiText('Индикатор удалён.'));
       });
       const settings=document.createElement('button');
-      settings.type='button';settings.textContent='Настройки…';
+      settings.type='button';settings.textContent=uiText('Настройки…');
       settings.onclick=()=>leave(()=>open(items.get(item.id)));
       row.append(settings);
       container.append(row);
@@ -513,7 +515,7 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
   }
   function withDefaults(item:Indicator){
     try{
-      const data=JSON.parse(localStorage.getItem(defaultKey(item))??'null');
+      const data=JSON.parse(preferences.getItem(defaultKey(item))??'null');
       if(!data||data.kind!==item.kind||data.study?.source!==item.study?.source)return item;
       const [saved]=normalizeIndicators([{...data,id:item.id,hidden:false}]);
       if(saved)return {...saved,view:{...saved.view,layer:undefined,order:undefined,paneHeight:undefined,collapsed:undefined,pane:undefined,side:undefined}};
@@ -525,19 +527,19 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
     const title=document.createElement('h2');title.textContent=indicatorTitle(item);
     const details=document.createElement('p');
     const calc=item.study?program(item.study):undefined;
-    details.textContent=calc?'Пользовательский индикатор · '+calc.params.length+' параметров':
-      ({MA:'Среднее значение цены закрытия за выбранное число свечей.',EMA:'Средняя с повышенным весом последних цен закрытия.',
-        MAPPER:'Разметка максимумов HH и LH, минимумов HL и LL и пробоев. Реализация Market Lens по образцу SANCHO_DT. Расчёты могут отличаться от оригинала.',
-        RSI:'Соотношение роста и снижения цены за выбранный период.',VOL:'Объём сделок по свечам.',CUSTOM:''})[item.kind];
+    details.textContent=calc?uiText('Пользовательский индикатор · ')+calc.params.length+uiText(' параметров'):
+      ({MA:uiText('Среднее значение цены закрытия за выбранное число свечей.'),EMA:uiText('Средняя с повышенным весом последних цен закрытия.'),
+        MAPPER:uiText('Разметка максимумов HH и LH, минимумов HL и LL и пробоев. Реализация Market Lens по образцу SANCHO_DT. Расчёты могут отличаться от оригинала.'),
+        RSI:uiText('Соотношение роста и снижения цены за выбранный период.'),VOL:uiText('Объём сделок по свечам.'),CUSTOM:''})[item.kind];
     panel.append(title,details);
     if(calc?.conditions.length){
-      const h=document.createElement('h4');h.textContent='Условия сигналов';panel.append(h);
+      const h=document.createElement('h4');h.textContent=uiText('Условия сигналов');panel.append(h);
       for(const rule of calc.conditions){
         const p=document.createElement('p');p.textContent=rule.title+' — '+rule.message;panel.append(p);
       }
-      panel.append('Уведомления для этих условий пока недоступны.');
+      panel.append(uiText('Уведомления для этих условий пока недоступны.'));
     }
-    const ok=document.createElement('button');ok.textContent='Закрыть';ok.onclick=()=>panel.close();
+    const ok=document.createElement('button');ok.textContent=uiText('Закрыть');ok.onclick=()=>panel.close();
     panel.append(ok);document.body.append(panel);panel.onclose=()=>panel.remove();panel.showModal();
   }
   function layer(item:Indicator,mode:number){
@@ -572,7 +574,7 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
       target:item,name:indicatorTitle(item),interval:current(),separate:paneFor(item)!=='candle_pane',
       favorite:favorites.has(key),toggleFavorite:canFavorite?()=>{
         if(favorites.has(key))favorites.delete(key);else favorites.add(key);
-        localStorage.setItem('study-favorites',JSON.stringify([...favorites]));
+        preferences.setItem('study-favorites',JSON.stringify([...favorites]));
       }:undefined,
       alert:paneFor(item)==='candle_pane'&&item.kind!=='VOL'&&item.kind!=='RSI'&&item.kind!=='MAPPER'&&price!==undefined&&price>0?()=>alert(price):undefined,
       settings:()=>open(item),visibility:()=>open(item,'visibility'),info:()=>info(item),
@@ -585,26 +587,26 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
     returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
     focusedId = item?.id;
     dialog.dataset.single = String(Boolean(item));
-    dialog.querySelector('h2')!.textContent = item ? labelOf(item) : 'Индикаторы';
+    dialog.querySelector('h2')!.textContent = item ? labelOf(item) : uiText('Индикаторы');
     search.value='';
     notify('');
     if(item){
       container.hidden=false;
       inspectIndicator({dialog,host:container,item,interval:current(),title:item.kind==='RSI'?'RSI':indicatorTitle(item),error:notify,
         apply:update,preview:next=>{if(items.get(item.id)===item){configure(next,false);preview=next;updatePane();}},
-        reset:()=>factory(item),saveDefault:next=>localStorage.setItem(defaultKey(item),JSON.stringify(next))},page);
+        reset:()=>factory(item),saveDefault:next=>preferences.setItem(defaultKey(item),JSON.stringify(next))},page);
     }else{
       gallery();dialog.showModal();search.focus();
     }
   }
 
   let preview:Indicator|undefined;
-  const shortNumber = new Intl.NumberFormat('ru-RU', { notation: 'compact', maximumFractionDigits: 2 });
-  const plainNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+  const shortNumber = new Intl.NumberFormat(appLocale, { notation: 'compact', maximumFractionDigits: 2 });
+  const plainNumber = new Intl.NumberFormat(appLocale, { maximumFractionDigits: 2 });
   let crosshairIndex: number | undefined;
   const paneRows = new Map<string, { element: HTMLElement; value: HTMLElement; args:HTMLElement; mark:HTMLElement; average:HTMLElement }>();
   const scales=document.createElement('div');scales.className='study-scale-marks';plot.append(scales);
-  const numberFormats=Array.from({length:11},(_,digits)=>new Intl.NumberFormat('ru-RU',{minimumFractionDigits:digits,maximumFractionDigits:digits}));
+  const numberFormats=Array.from({length:11},(_,digits)=>new Intl.NumberFormat(appLocale,{minimumFractionDigits:digits,maximumFractionDigits:digits}));
   function setText(node:HTMLElement,text:string){
     if(node.textContent!==text)node.textContent=text;
   }
@@ -618,7 +620,7 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
     collapse.hidden=!candle?.height||total<1;
     const top=candle&&!legend.hidden?Math.max(candle.top,title.bottom+3):(candle?.top??0)+3;
     if(candle&&!collapse.hidden){
-      collapse.title=folded?'Показать названия индикаторов':'Свернуть названия индикаторов';
+      collapse.title=folded?uiText('Показать названия индикаторов'):uiText('Свернуть названия индикаторов');
       setText(collapse,folded?'⌄ '+total:'⌃');
       collapse.style.top=Math.max(0,Math.min(candle.bottom-22,top+(folded?0:23*total))-base.top)+'px';
       collapse.style.left=candle.left-base.left+8+'px';
@@ -655,7 +657,7 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
         const config=item.rsi??rsiOptions();
         if(!indicator.visible){setText(row.value,'');continue;}
         if(config.interval&&!fitsInside(current(),config.interval)){
-          setText(row.value,'Выберите совместимый интервал RSI');continue;
+          setText(row.value,uiText('Выберите совместимый интервал RSI'));continue;
         }
         const fmt=numberFormats[item.view?.digits??2];
         const rect=chart.getDom(indicator.paneId,'main')?.getBoundingClientRect();
@@ -787,7 +789,7 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
         controls.append(control);
         return control;
       };
-      button('visibility', item.hidden ? 'Показать' : 'Скрыть',
+      button('visibility', item.hidden ? uiText('Показать') : uiText('Скрыть'),
         '<path d="M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7Z"/><circle cx="12" cy="12" r="2.5"/>' +
         (item.hidden ? '<path d="m4 4 16 16"/>' : ''), () => {
           const next = { ...item };
@@ -795,10 +797,10 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
           else next.hidden = true;
           update(next);
         }).setAttribute('aria-pressed', String(shown(item,current())));
-      button('settings', 'Настройки', '<path d="m8 3-5 9 5 9h8l5-9-5-9Z"/><circle cx="12" cy="12" r="3"/>', () => open(item));
-      if(item.study)button('code','Исходный код','<path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 3l-4 18"/>',()=>editor.edit(item.study!,item.id));
-      button('remove', 'Удалить', '<path d="M4 6h16M9 6V4h6v2M6 6l1 14h10l1-14M10 10v6m4-6v6"/>', () => { remove(item.id); launch.focus(); });
-      const dots=button('more','Ещё','<circle cx="4" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="20" cy="12" r="1.5"/>',()=>more(dots,item));
+      button('settings', uiText('Настройки'), '<path d="m8 3-5 9 5 9h8l5-9-5-9Z"/><circle cx="12" cy="12" r="3"/>', () => open(item));
+      if(item.study)button('code',uiText('Исходный код'),'<path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 3l-4 18"/>',()=>editor.edit(item.study!,item.id));
+      button('remove', uiText('Удалить'), '<path d="M4 6h16M9 6V4h6v2M6 6l1 14h10l1-14M10 10v6m4-6v6"/>', () => { remove(item.id); launch.focus(); });
+      const dots=button('more',uiText('Ещё'),'<circle cx="4" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="20" cy="12" r="1.5"/>',()=>more(dots,item));
       dots.setAttribute('aria-haspopup','menu');
       row.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();more(dots,item);};
       row.ondblclick=e=>{if(!(e.target as Element).closest('button'))open(item);};

@@ -1,7 +1,8 @@
 import type { DrawingKind, SymbolName } from './model.ts';
+import { addedDrawings, isAddedDrawing, type AddedDrawing } from './drawing-catalog.ts';
 
 // Each tool has its own silhouette and editable anchor points.
-const tools: Record<DrawingKind, [string, number[][]]> = {
+const tools: Record<Exclude<DrawingKind, AddedDrawing>, [string, number[][]]> = {
   longPosition: ['M4 5h17M4 12h12M4 19h17m-3-10v6m-2-4 2-2 2 2', [[4,5],[4,19]]],
   shortPosition: ['M4 5h17M4 12h12M4 19h17m-3-10v6m-2-2 2 2 2-2', [[4,5],[4,19]]],
   horizontalRay: ['M5 12h17', [[5,12]]],
@@ -21,7 +22,7 @@ const tools: Record<DrawingKind, [string, number[][]]> = {
 };
 
 export function toolIcon(kind: DrawingKind): string {
-  const [path, anchors] = tools[kind];
+  const [path, anchors] = isAddedDrawing(kind) ? [addedDrawings[kind][4], []] : tools[kind];
   return `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/>${anchors.map(([x,y]) => `<circle cx="${x}" cy="${y}" r="1.65" fill="var(--raised)"/>`).join('')}</svg>`;
 }
 

@@ -36,3 +36,8 @@
 !/docs/media/price-action.png
 !/docs/media/split-view.png
 !/docs/media/mark-zone.gif
+
+!/cloud/
+/cloud/*
+!/cloud/sync-worker.ts
+!/cloud/sync-schema.sql

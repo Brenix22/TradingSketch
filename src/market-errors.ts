@@ -1,3 +1,5 @@
+import { appLanguage,translateDiagnostic, type AppLanguage } from './i18n.ts';
+
 const messages: Readonly<Record<string, string>> = {
   "Unknown timeframe.": "Неизвестный интервал.",
   "Unknown instrument.": "Неизвестный инструмент.",
@@ -53,7 +55,12 @@ const messages: Readonly<Record<string, string>> = {
 };
 
 /** Translate service diagnostics at the presentation boundary, preserving tickers and CSV column names. */
-export function marketError(raw: string): string {
+export function marketError(raw: string, language: AppLanguage = 'ru'): string {
+  return translateDiagnostic(russianMarketError(raw),language);
+}
+export const displayedMarketError = (raw:string) => marketError(raw,appLanguage);
+
+function russianMarketError(raw: string): string {
   const message = raw.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
   if (Object.hasOwn(messages, message)) return messages[message];
   let match = /^CSV lines (\d+) and (\d+) have conflicting OHLCV for (\S+)\.$/.exec(message);
@@ -81,7 +88,8 @@ export function marketError(raw: string): string {
   return 'Не удалось выполнить операцию. Подробности записаны в журнал приложения.';
 }
 
-export function formatInterval(value: string): string {
+export function formatInterval(value: string, language:AppLanguage='ru'): string {
+  if (language==='en') return value;
   const units: Record<string, string> = { m: 'мин', h: 'ч', d: 'дн.', w: 'нед.' };
   return value.replace(/^(\d+)([mhdw])$/, (_, count: string, unit: string) => `${count} ${units[unit]}`);
 }

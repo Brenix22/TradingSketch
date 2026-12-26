@@ -47,7 +47,7 @@ for(const kind of ['shortPosition','longPosition'] as const)for(const close of [
     tick(entry,3);assert.equal(rule().status,'active');assert.equal(rule().entered,true);
     tick(entry,4);tick(close==='stop'?stop:target,5);tick(entry,6);tick(stop,7);
     assert.deepEqual(events().map(e=>e.price),[entry,close==='stop'?stop:target]);
-    assert.match(events()[1].detail!,/Кол-во.*ПР\/УБ/);
+    assert.match(events()[1].detail!,/Qty.*P\/L/);
     assert.equal(rule().status,'triggered');
   });
 }

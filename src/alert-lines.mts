@@ -1,3 +1,4 @@
+import { translate as uiText } from './i18n.ts';
 import {overDrawing} from './drawing-hits.mts';
 import type { Chart } from 'klinecharts';
 import { conditions, type PriceAlert } from './alerts.ts';
@@ -150,7 +151,7 @@ export function alertLines(chart:Chart,host:HTMLElement,edit:(a:PriceAlert)=>voi
       const text=document.createElement('b');
       const trash=document.createElement('button');
       trash.type='button';
-      trash.setAttribute('aria-label','Удалить оповещение');
+      trash.setAttribute('aria-label',uiText('Удалить оповещение'));
       trash.innerHTML=alertIcon('delete');
       trash.onclick=()=>remove(a);
       info.append(text,trash);

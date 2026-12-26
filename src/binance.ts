@@ -1,4 +1,4 @@
-import { bucketStart, composeBars, readBar } from './data.ts';
+import { bucketStart, composeBars, readBar } from './candles.ts';
 import { sourceInterval } from './model.ts';
 import { SYMBOLS, dailyCandleQuote, dailySessionStart, isContractInfo, type Bar, type ContractInfo, type Interval, type Quote, type SymbolName } from './model.ts';
 

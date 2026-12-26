@@ -1,3 +1,4 @@
+import { translate as uiText } from './i18n.ts';
 // The same geometry drives both the miniature icons and the chart surfaces.
 // "c" partitions columns into rows, "r" partitions rows into columns.
 export const layouts = [
@@ -12,8 +13,8 @@ export const layouts = [
 ] as const;
 export type Layout = typeof layouts[number];
 export const syncLabels = {
-  instrument:'Инструмент', interval:'Интервал', crosshair:'Перекрестие',
-  time:'Время', range:'Диапазон дат'
+  instrument:uiText('Инструмент'), interval:uiText('Интервал'), crosshair:uiText('Перекрестие'),
+  time:uiText('Время'), range:uiText('Диапазон дат')
 };
 export type SyncKey = keyof typeof syncLabels;
 export type Links = Record<SyncKey,boolean>;

@@ -1,3 +1,5 @@
+import { translate as uiText, phrase as uiPhrase, localizedMarkup as uiMarkup } from './i18n.ts';
+import { preferences } from './preferences.ts';
 import type { Chart } from 'klinecharts';
 import { opaqueColor } from './chart-colors.mts';
 import { setSwatch, swatchColor } from './drawing-palette.mts';
@@ -30,23 +32,23 @@ type Choice = readonly [value: string, label: string];
 const preferenceKey = 'chart-appearance';
 const paletteVersion = 6;
 const pricePane = 'candle_pane';
-const resolutions: Choice[] = [['auto', 'По умолчанию'], ...Array.from({ length: 9 },
+const resolutions: Choice[] = [['auto', uiText('По умолчанию')], ...Array.from({ length: 9 },
   (_, digits) => [String(digits), String(digits)] as const)];
 const timeZones: Choice[] = [
-  ['UTC', 'UTC'], ['Europe/Moscow', 'Москва'], ['Europe/London', 'Лондон'], ['Europe/Berlin', 'Берлин'],
-  ['America/New_York', 'Нью-Йорк'], ['America/Chicago', 'Чикаго'], ['America/Los_Angeles', 'Лос-Анджелес'],
-  ['Asia/Dubai', 'Дубай'], ['Asia/Singapore', 'Сингапур'], ['Asia/Tokyo', 'Токио'], ['Australia/Sydney', 'Сидней']
+  ['UTC', 'UTC'], ['Europe/Moscow', uiText('Москва')], ['Europe/London', uiText('Лондон')], ['Europe/Berlin', uiText('Берлин')],
+  ['America/New_York', uiText('Нью-Йорк')], ['America/Chicago', uiText('Чикаго')], ['America/Los_Angeles', uiText('Лос-Анджелес')],
+  ['Asia/Dubai', uiText('Дубай')], ['Asia/Singapore', uiText('Сингапур')], ['Asia/Tokyo', uiText('Токио')], ['Australia/Sydney', uiText('Сидней')]
 ];
 const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-if (localZone && !timeZones.some(([zone]) => zone === localZone)) timeZones.push([localZone, `Системный (${localZone})`]);
+if (localZone && !timeZones.some(([zone]) => zone === localZone)) timeZones.push([localZone, uiPhrase`Системный (${localZone})`]);
 
 const choices: Partial<Record<Setting, Choice[]>> = {
   precision: resolutions,
   timezone: timeZones,
-  backgroundType: [['solid', 'Сплошной'], ['gradient', 'Вертикальный градиент']],
-  crosshairStyle: [['solid', 'Сплошной'], ['dashed', 'Пунктир']],
-  watermark: [['none', 'Нет'], ['symbol', 'Тикер'], ['demo', 'Демоданные']],
-  navigation: [['hover', 'При наведении или фокусе'], ['hide', 'Скрыты']]
+  backgroundType: [['solid', uiText('Сплошной')], ['gradient', uiText('Вертикальный градиент')]],
+  crosshairStyle: [['solid', uiText('Сплошной')], ['dashed', uiText('Пунктир')]],
+  watermark: [['none', uiText('Нет')], ['symbol', uiText('Тикер')], ['demo', uiText('Демоданные')]],
+  navigation: [['hover', uiText('При наведении или фокусе')], ['hide', uiText('Скрыты')]]
 };
 const ranges: Partial<Record<Setting, [number, number]>> = {
   precision: [0, 8], scaleSize: [9, 24], marginTop: [0, 40], marginBottom: [0, 40]
@@ -116,57 +118,57 @@ type Section = { label: string; groups: Group[] };
 const field = (key: Setting, label: string, type: Field['type']): Field => ({ key, label, type });
 const single = (key: Setting, label: string, type: Field['type']): Row => ({ label, fields: [field(key, label, type)] });
 const candleParts: [label: string, enabled: Setting, up: Setting, down: Setting][] = [
-  ['Тело', 'body', 'bodyUp', 'bodyDown'],
-  ['Границы', 'border', 'borderUp', 'borderDown'],
-  ['Тени', 'wick', 'wickUp', 'wickDown']
+  [uiText('Тело'), 'body', 'bodyUp', 'bodyDown'],
+  [uiText('Границы'), 'border', 'borderUp', 'borderDown'],
+  [uiText('Тени'), 'wick', 'wickUp', 'wickDown']
 ];
 const gridParts: [label: string, enabled: Setting, color: Setting][] = [
-  ['Горизонтальные линии сетки', 'gridHorizontal', 'gridHorizontalColor'],
-  ['Вертикальные линии сетки', 'gridVertical', 'gridVerticalColor']
+  [uiText('Горизонтальные линии сетки'), 'gridHorizontal', 'gridHorizontalColor'],
+  [uiText('Вертикальные линии сетки'), 'gridVertical', 'gridVerticalColor']
 ];
 const sections: Section[] = [
-  { label: 'Свечи', groups: [
-    { heading: 'Цвета свечей', rows: [
-      single('previousClose', 'Сравнивать с предыдущей ценой закрытия', 'checkbox'),
+  { label: uiText('Свечи'), groups: [
+    { heading: uiText('Цвета свечей'), rows: [
+      single('previousClose', uiText('Сравнивать с предыдущей ценой закрытия'), 'checkbox'),
       ...candleParts.map(([label, enabled, up, down]) => ({ label, fields: [
-        field(enabled, `Показывать: ${label.toLowerCase()}`, 'checkbox'),
-        field(up, `${label} растущей свечи`, 'color'), field(down, `${label} падающей свечи`, 'color')
+        field(enabled, uiPhrase`Показывать: ${label.toLowerCase()}`, 'checkbox'),
+        field(up, uiPhrase`${label} растущей свечи`, 'color'), field(down, uiPhrase`${label} падающей свечи`, 'color')
       ] }))
     ] },
-    { heading: 'Цена и время', rows: [single('precision', 'Точность цены', 'select'), single('timezone', 'Часовой пояс', 'select')] }
+    { heading: uiText('Цена и время'), rows: [single('precision', uiText('Точность цены'), 'select'), single('timezone', uiText('Часовой пояс'), 'select')] }
   ] },
-  { label: 'Оформление', groups: [
-    { heading: 'Область графика', rows: [
-      { label: 'Фон', fields: [
-        field('backgroundType', 'Тип фона', 'select'), field('background', 'Цвет фона', 'color'),
-        field('backgroundBottom', 'Нижний цвет градиента', 'color')
+  { label: uiText('Оформление'), groups: [
+    { heading: uiText('Область графика'), rows: [
+      { label: uiText('Фон'), fields: [
+        field('backgroundType', uiText('Тип фона'), 'select'), field('background', uiText('Цвет фона'), 'color'),
+        field('backgroundBottom', uiText('Нижний цвет градиента'), 'color')
       ] },
       ...gridParts.map(([label, enabled, color]) => ({ label, fields: [
-        field(enabled, `Показывать: ${label.toLowerCase()}`, 'checkbox'), field(color, `Цвет: ${label.toLowerCase()}`, 'color')
+        field(enabled, uiPhrase`Показывать: ${label.toLowerCase()}`, 'checkbox'), field(color, uiPhrase`Цвет: ${label.toLowerCase()}`, 'color')
       ] })),
-      single('separator', 'Разделители панелей', 'color'),
-      { label: 'Перекрестие', fields: [
-        field('crosshair', 'Показывать перекрестие', 'checkbox'), field('crosshairColor', 'Цвет перекрестия', 'color'),
-        field('crosshairStyle', 'Стиль линий перекрестия', 'select')
+      single('separator', uiText('Разделители панелей'), 'color'),
+      { label: uiText('Перекрестие'), fields: [
+        field('crosshair', uiText('Показывать перекрестие'), 'checkbox'), field('crosshairColor', uiText('Цвет перекрестия'), 'color'),
+        field('crosshairStyle', uiText('Стиль линий перекрестия'), 'select')
       ] },
-      { label: 'Водяной знак', fields: [
-        field('watermark', 'Содержимое водяного знака', 'select'), field('watermarkColor', 'Цвет водяного знака', 'color')
+      { label: uiText('Водяной знак'), fields: [
+        field('watermark', uiText('Содержимое водяного знака'), 'select'), field('watermarkColor', uiText('Цвет водяного знака'), 'color')
       ] }
     ] }
   ] },
-  { label: 'Шкалы и отображение', groups: [
-    { heading: 'Шкалы', rows: [
-      { label: 'Подписи шкал', fields: [
-        field('scaleColor', 'Цвет подписей шкал', 'color'), field('scaleSize', 'Размер шрифта шкал в пикселях', 'number')
+  { label: uiText('Шкалы и отображение'), groups: [
+    { heading: uiText('Шкалы'), rows: [
+      { label: uiText('Подписи шкал'), fields: [
+        field('scaleColor', uiText('Цвет подписей шкал'), 'color'), field('scaleSize', uiText('Размер шрифта шкал в пикселях'), 'number')
       ] },
-      { label: 'Деления шкалы времени', fields: [
-        field('scaleLines', 'Показывать деления шкалы времени', 'checkbox'), field('scaleLineColor', 'Цвет делений шкалы времени', 'color')
+      { label: uiText('Деления шкалы времени'), fields: [
+        field('scaleLines', uiText('Показывать деления шкалы времени'), 'checkbox'), field('scaleLineColor', uiText('Цвет делений шкалы времени'), 'color')
       ] },
-      single('reverseIndicatorScale', 'Инвертировать шкалы индикаторов', 'checkbox'),
-      single('marginTop', 'Отступ сверху (%)', 'number'), single('marginBottom', 'Отступ снизу (%)', 'number')
+      single('reverseIndicatorScale', uiText('Инвертировать шкалы индикаторов'), 'checkbox'),
+      single('marginTop', uiText('Отступ сверху (%)'), 'number'), single('marginBottom', uiText('Отступ снизу (%)'), 'number')
     ] },
-    { heading: 'Элементы управления', rows: [single('ohlc', 'Показывать цены OHLC и объём', 'checkbox'),
-      single('navigation', 'Кнопки навигации', 'select')] }
+    { heading: uiText('Элементы управления'), rows: [single('ohlc', uiText('Показывать цены OHLC и объём'), 'checkbox'),
+      single('navigation', uiText('Кнопки навигации'), 'select')] }
   ] }
 ];
 
@@ -178,7 +180,7 @@ function buildDialog(): {
   dialog.className = 'appearance-dialog';
   dialog.id = 'appearance-dialog';
   dialog.setAttribute('aria-labelledby', 'appearance-title');
-  dialog.innerHTML = `
+  dialog.innerHTML = uiMarkup(`
     <form class="appearance-form">
       <header class="appearance-heading">
         <h2 id="appearance-title">Настройки графика</h2>
@@ -193,7 +195,7 @@ function buildDialog(): {
           <button class="appearance-apply" type="submit">Применить</button>
         </div>
       </footer>
-    </form>`;
+    </form>`);
   const form = dialog.querySelector('form')!;
   const tabs = Array.from(sections, ({ label }, index) => {
     const tab = document.createElement('button');
@@ -275,9 +277,9 @@ function buildDialog(): {
 
 export function mountAppearance(chart: Chart, chartHost: HTMLElement, onChange?: (appearance: ChartAppearance) => void) {
   let raw: unknown;
-  try { raw = JSON.parse(localStorage.getItem(preferenceKey) ?? 'null'); } catch { raw = null; }
+  try { raw = JSON.parse(preferences.getItem(preferenceKey) ?? 'null'); } catch { raw = null; }
   let settings = loadAppearance(raw);
-  const persist = () => localStorage.setItem(preferenceKey, JSON.stringify({ ...settings, paletteVersion }));
+  const persist = () => preferences.setItem(preferenceKey, JSON.stringify({ ...settings, paletteVersion }));
   if (raw && typeof raw === 'object' && (!('paletteVersion' in raw) || [1, 2, 3, 4, 5].includes(Number(raw.paletteVersion)))) persist();
   let currentSymbol = '';
   let isDemo = false;
@@ -316,7 +318,7 @@ export function mountAppearance(chart: Chart, chartHost: HTMLElement, onChange?:
 
   function updateWatermark() {
     watermark.textContent = settings.watermark === 'symbol' ? currentSymbol
-      : settings.watermark === 'demo' && isDemo ? 'Демоданные' : '';
+      : settings.watermark === 'demo' && isDemo ? uiText('Демоданные') : '';
     watermark.hidden = !watermark.textContent;
   }
 

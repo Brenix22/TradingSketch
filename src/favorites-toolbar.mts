@@ -1,3 +1,5 @@
+import { translate as uiText } from './i18n.ts';
+import { preferences } from './preferences.ts';
 type Position = { x: number; y: number };
 type Placement = { position: Position; visible: boolean };
 const placementKey = 'favorite-toolbar-placement';
@@ -6,7 +8,7 @@ const clamp = (value: number) => Math.max(0, Math.min(1, value));
 
 function loadPlacement(): Placement {
   try {
-    const saved = JSON.parse(localStorage.getItem(placementKey) ?? 'null') as Partial<Placement> | null;
+    const saved = JSON.parse(preferences.getItem(placementKey) ?? 'null') as Partial<Placement> | null;
     if (!saved) return { position: defaultPosition, visible: true };
     const point = saved?.position;
     return {
@@ -48,8 +50,8 @@ export function mountFavoriteToolbar(): void {
   function render(): void {
     rack.hidden = !state.visible || !strip.childElementCount;
     toggle.setAttribute('aria-pressed', String(!rack.hidden));
-    toggle.title = !strip.childElementCount ? 'Добавить инструменты в избранное' :
-      rack.hidden ? 'Показать избранные инструменты рисования' : 'Скрыть избранные инструменты рисования';
+    toggle.title = !strip.childElementCount ? uiText('Добавить инструменты в избранное') :
+      rack.hidden ? uiText('Показать избранные инструменты рисования') : uiText('Скрыть избранные инструменты рисования');
     toggle.setAttribute('aria-label', toggle.title);
     if (!rack.hidden) {
       const bounds = travel();
@@ -64,7 +66,7 @@ export function mountFavoriteToolbar(): void {
     separateBars();
   }
 
-  function save(): void { localStorage.setItem(placementKey, JSON.stringify(state)); }
+  function save(): void { preferences.setItem(placementKey, JSON.stringify(state)); }
 
   function capture(pointerId: number): void {
     try { grip.setPointerCapture(pointerId); } catch { /* Window listeners also follow the drag. */ }

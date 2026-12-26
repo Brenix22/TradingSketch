@@ -1,3 +1,4 @@
+import { phrase as uiPhrase, translate as uiText, appLocale } from './i18n.ts';
 import { registerOverlay, utils, type Chart, type Coordinate, type OverlayFigure } from 'klinecharts';
 import { CHART_FONT } from './appearance.mts';
 import { crosshairDate } from './chart-date-format.mts';
@@ -7,8 +8,8 @@ import { measureRange } from './ruler-measurement.mts';
 const name = 'analogue-ruler';
 const id = 'analogue-ruler-reading';
 const blue = '#2962ff';
-const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
-const compact = new Intl.NumberFormat('ru-RU', { notation: 'compact', maximumFractionDigits: 2 });
+const number = new Intl.NumberFormat(appLocale, { maximumFractionDigits: 2 });
+const compact = new Intl.NumberFormat(appLocale, { notation: 'compact', maximumFractionDigits: 2 });
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
 const signed = (value: number, format: Intl.NumberFormat) => (value > 0 ? '+' : '') + format.format(value);
 
@@ -16,8 +17,8 @@ function elapsedText(ms: number): string {
   const minutes = Math.floor(ms / 60_000);
   const days = Math.floor(minutes / 1440);
   const hours = Math.floor(minutes % 1440 / 60);
-  return [days && `${days}д`, hours && `${hours}ч`, minutes % 60 && `${minutes % 60} мин`]
-    .filter(Boolean).join(' ') || '0 мин';
+  return [days && uiPhrase`${days}д`, hours && uiPhrase`${hours}ч`, minutes % 60 && uiPhrase`${minutes % 60} мин`]
+    .filter(Boolean).join(' ') || uiText('0 мин');
 }
 
 function box(x: number, y: number, width: number, height: number, color: string): OverlayFigure {
@@ -58,9 +59,9 @@ registerOverlay<{ tickSize: number }>({
       { ...last, timestamp: last.timestamp, value: last.value }, overlay.extendData?.tickSize ?? 0.01);
     const { change, percent, ticks, bars, volume, elapsed } = measurement;
     const ink = change < 0 ? '#b93849' : '#2c7967';
-    const format = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: chart.getSymbol()?.pricePrecision ?? 2 });
-    const changeLabel = `${signed(change, format)} (${percent === undefined ? '—' : signed(percent, number) + '%'}) · ${signed(ticks, number)} тиков`;
-    const rows = [changeLabel, `Бары: ${number.format(bars)} · ${elapsedText(elapsed)}`, `Объём: ${compact.format(volume)}`];
+    const format = new Intl.NumberFormat(appLocale, { maximumFractionDigits: chart.getSymbol()?.pricePrecision ?? 2 });
+    const changeLabel = uiPhrase`${signed(change, format)} (${percent === undefined ? '—' : signed(percent, number) + '%'}) · ${signed(ticks, number)} тиков`;
+    const rows = [changeLabel, uiPhrase`Бары: ${number.format(bars)} · ${elapsedText(elapsed)}`, uiPhrase`Объём: ${compact.format(volume)}`];
     const left = Math.min(a.x, b.x), top = Math.min(a.y, b.y), bottom = Math.max(a.y, b.y);
     const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
     const width = Math.min(bounding.width, Math.ceil(Math.max(...rows.map(text => utils.calcTextWidth(text, 12, 'normal', CHART_FONT)))) + 16);
@@ -94,7 +95,7 @@ registerOverlay<{ tickSize: number }>({
     if (coordinates.length < 2) return [];
     const ys = coordinates.map(p => p.y);
     const top = clamp(Math.min(...ys), 0, bounding.height), bottom = clamp(Math.max(...ys), 0, bounding.height);
-    const format = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: chart.getSymbol()?.pricePrecision ?? 2 });
+    const format = new Intl.NumberFormat(appLocale, { maximumFractionDigits: chart.getSymbol()?.pricePrecision ?? 2 });
     return [
       box(0, top, bounding.width, bottom - top, blue + '36'),
       ...[...new Set(ys)].flatMap(y => {

@@ -9,6 +9,9 @@ import type { WorkerRequest } from './worker.ts';
 import { formatInterval, marketError } from './market-errors.ts';
 import {drawingTarget} from './drawing-alert.ts';
 import { startAlerts } from './alert-service.ts';
+import { desktopSync } from './sync-desktop.ts';
+import type { SyncSnapshot } from './sync-model.ts';
+import { appLanguage, translate, useUiLanguage } from './i18n.ts';
 
 // Keep existing databases and Chromium storage across the Market Lens rename.
 if (!app.commandLine.hasSwitch('user-data-dir')) {
@@ -23,7 +26,6 @@ if (process.platform==='win32') {
 }
 app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required');
 
-app.commandLine.appendSwitch('lang', 'ru-RU');
 const indexUrl = 'analogue://workspace/index.html';
 const assets = new Map([
   ['/index.html', '../ui/index.html'],
@@ -127,8 +129,15 @@ function startWindow() {
   });
   window.setMenu(null);
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  window.webContents.on('will-navigate', event => event.preventDefault());
+  window.webContents.on('will-navigate', (event,url) => {
+    if (url !== indexUrl) event.preventDefault();
+  });
   const contents = window.webContents;
+  handle('ui:language',(_event,language:unknown)=>{
+    if (language!=='en' && language!=='ru') return;
+    useUiLanguage(language);
+    alertService?.refreshTrayLabels();
+  });
   try {
     const service=alertService=startAlerts(window);
     handle('alerts:run',async(_event,c)=>{
@@ -230,7 +239,16 @@ else {
     handle('market:spot-catalog', (_event, source: SpotSource) => request({op:'spot-catalog',source}));
     handle('market:quotes', (_event, symbols?: SymbolName[], source?: Source) => request({ op: 'quotes', symbols, source }));
     handle('market:backfill', (_event, data: Series) => request({ op: 'backfill', request: data }));
+    const account = desktopSync(app.getPath('userData'),process.env.MARKET_LENS_SYNC_ORIGIN);
+    handle('account:enabled',()=>Boolean(account));
+    handle('account:profile',()=>account?.profile());
+    handle('account:login',()=>account?.openLogin());
+    handle('account:claim',(_event, code:string)=>account?.claim?.(code));
+    handle('account:download',(_event, id:string)=>account?.download(id));
+    handle('account:upload',(_event, id:string, snapshot:SyncSnapshot)=>account?.upload(id,snapshot));
+    handle('account:logout',()=>account?.logout());
     handle('market:drawings', (_event, instrument: Instrument) => request({ op: 'drawings', instrument }));
+    handle('market:drawing-instruments', () => request({ op: 'drawing-instruments' }));
     async function commit(instrument:Instrument,batch:DrawingBatch) {
       await request({op:'apply-drawings',instrument,batch});
       alertService?.updateDrawings(instrument,batch);
@@ -244,7 +262,7 @@ else {
       const fixture = process.env.ANALOGUE_SMOKE_MODE === '1' ? process.env.ANALOGUE_SMOKE_CSV : undefined;
       if (fixture) return request({ op: 'import', request: data, filename: fixture });
       const result = await dialog.showOpenDialog(owner, {
-        title: `Импорт свечей · ${data.instrument.split(':')[1]} · ${formatInterval(data.interval)}`,
+          title: `${translate('Импорт свечей')} · ${data.instrument.split(':')[1]} · ${formatInterval(data.interval,appLanguage)}`,
         buttonLabel: 'Импортировать',
         properties: ['openFile'], filters: [{ name: 'Файлы CSV', extensions: ['csv'] }]
       });

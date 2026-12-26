@@ -1,3 +1,5 @@
+import { localizedMarkup as uiMarkup, translate as uiText } from './i18n.ts';
+import { preferences } from './preferences.ts';
 import { INTERVAL_LIMITS, INTERVALS, type Interval } from './model.ts';
 import { customInterval, DEFAULT_FAVORITES, DEFAULT_GRID, findIntervals, intervalLabel, intervalTitle, savedIntervals, sortedIntervals } from './timeframes.ts';
 
@@ -7,7 +9,7 @@ export function mountIntervalPicker(select:(value:Interval)=>void) {
   const dialog = document.createElement('dialog');
   dialog.id = 'interval-picker';
   dialog.setAttribute('aria-labelledby','interval-title');
-  dialog.innerHTML = `
+  dialog.innerHTML = uiMarkup(`
     <div class="tf-title"><strong id="interval-title"></strong>
       <button type="button" class="tf-edit" title="Настроить список" aria-label="Настроить список" aria-pressed="false">
         <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor"><path d="M3 13 14 2l4 4L7 17l-5 1zM11 5l4 4"/></svg>
@@ -26,7 +28,7 @@ export function mountIntervalPicker(select:(value:Interval)=>void) {
         <button type="submit">Добавить</button>
       </form>
       <div role="status"></div>
-    </details>`;
+    </details>`);
   document.body.append(dialog);
   trigger.setAttribute('aria-controls',dialog.id);
   const title=dialog.querySelector('strong')!;
@@ -43,8 +45,8 @@ export function mountIntervalPicker(select:(value:Interval)=>void) {
     amount.max=String(INTERVAL_LIMITS[u]);
     const key=customInterval(amount.valueAsNumber,u);
     amount.setAttribute('aria-invalid',String(!key));
-    feedback.textContent=key ? intervalTitle(key)+(grid.has(key)?' · уже в списке':' · добавится в список')
-      : 'Введите целое число от 1 до '+amount.max;
+    feedback.textContent=key ? intervalTitle(key)+(grid.has(key)?uiText(' · уже в списке'):uiText(' · добавится в список'))
+      : uiText('Введите целое число от 1 до ')+amount.max;
     return key;
   }
   custom.ontoggle=()=>{
@@ -57,16 +59,16 @@ export function mountIntervalPicker(select:(value:Interval)=>void) {
     if (!key) { amount.focus(); return; }
     choose(key);
   };
-  const favorites = new Set(savedIntervals(localStorage.getItem('interval-favorites'),DEFAULT_FAVORITES));
-  const grid = new Set(savedIntervals(localStorage.getItem('interval-grid'),DEFAULT_GRID));
+  const favorites = new Set(savedIntervals(preferences.getItem('interval-favorites'),DEFAULT_FAVORITES));
+  const grid = new Set(savedIntervals(preferences.getItem('interval-grid'),DEFAULT_GRID));
   let current:Interval;
   let editing=false;
   let active=0;
   let matches:Interval[]=[];
   let anchored=false;
   function save() {
-    localStorage.setItem('interval-favorites',JSON.stringify([...favorites]));
-    localStorage.setItem('interval-grid',JSON.stringify([...grid]));
+    preferences.setItem('interval-favorites',JSON.stringify([...favorites]));
+    preferences.setItem('interval-grid',JSON.stringify([...grid]));
   }
   function update(value:Interval) {
     current=value;
@@ -119,7 +121,7 @@ export function mountIntervalPicker(select:(value:Interval)=>void) {
       star.innerHTML='<svg viewBox="0 0 20 20" width="18" height="18" stroke-linejoin="round"><path d="m10 1 2.8 5.8 6.3.9-4.6 4.5 1.1 6.3L10 15.6l-5.6 2.9 1.1-6.3L.9 7.7l6.3-.9Z"/></svg>';
       function sync() {
         star.setAttribute('aria-pressed',String(favorites.has(k)));
-        star.title=(favorites.has(k)?'Удалить из избранного':'Добавить в избранное')+' · '+intervalTitle(k);
+        star.title=(favorites.has(k)?uiText('Удалить из избранного'):uiText('Добавить в избранное'))+' · '+intervalTitle(k);
         star.setAttribute('aria-label',star.title);
       }
       star.onclick=()=>{
@@ -145,7 +147,7 @@ export function mountIntervalPicker(select:(value:Interval)=>void) {
     clear.hidden=!input.value;
     edit.hidden=!anchored;
     edit.setAttribute('aria-pressed',String(editing));
-    title.textContent=editing?'Выберите видимые интервалы':anchored?'Интервал графика':'Изменить интервал';
+    title.textContent=editing?uiText('Выберите видимые интервалы'):anchored?uiText('Интервал графика'):uiText('Изменить интервал');
     matches=findIntervals(query);
     options.replaceChildren();
     options.scrollTop=0;
@@ -153,14 +155,14 @@ export function mountIntervalPicker(select:(value:Interval)=>void) {
       for(const k of matches) options.append(cell(k,true));
       if(!matches.length) {
         const empty=document.createElement('p');
-        empty.textContent='Такой интервал недоступен. Попробуйте 90м, 2ч 15м или 3д.';
+        empty.textContent=uiText('Такой интервал недоступен. Попробуйте 90м, 2ч 15м или 3д.');
         options.append(empty);
       }
       mark();
       return;
     }
     const list=sortedIntervals(editing?[...INTERVALS,...grid]:grid);
-    for(const [name,pattern] of [['Минуты',/m$/],['Часы',/h$/],['Дни, недели и месяцы',/[dwM]$/]] as const) {
+    for(const [name,pattern] of [[uiText('Минуты'),/m$/],[uiText('Часы'),/h$/],[uiText('Дни, недели и месяцы'),/[dwM]$/]] as const) {
       const items=list.filter(k=>pattern.test(k));
       if(!items.length) continue;
       const label=document.createElement('div');
@@ -171,7 +173,7 @@ export function mountIntervalPicker(select:(value:Interval)=>void) {
       for(const k of items) cells.append(cell(k));
       options.append(label,cells);
     }
-    if(!options.childElementCount) options.textContent='Добавьте интервал через поиск или настройте список.';
+    if(!options.childElementCount) options.textContent=uiText('Добавьте интервал через поиск или настройте список.');
   }
   function position() {
     dialog.classList.toggle('anchored',anchored);

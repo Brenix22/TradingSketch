@@ -1,4 +1,5 @@
-import { marketError } from './market-errors.ts';
+import { localizedMarkup as uiMarkup, translate as uiText } from './i18n.ts';
+import { displayedMarketError as marketError } from './market-errors.ts';
 import type { DrawingCloseApi } from './model.ts';
 
 type Recovery = { message: string; decide: (retry: boolean) => void };
@@ -8,14 +9,14 @@ export function mountDrawingSaves(status: HTMLElement, closeApi: DrawingCloseApi
   dialog.id = 'drawing-save-dialog';
   dialog.className = 'context-name-dialog drawing-save-dialog';
   dialog.setAttribute('aria-labelledby', 'drawing-save-heading');
-  dialog.innerHTML = `
+  dialog.innerHTML = uiMarkup(`
     <h2 id="drawing-save-heading"></h2>
     <p role="status"></p>
     <footer>
       <button type="button" value="keep-open">Продолжить работу</button>
       <button type="button" value="discard">Отменить изменение</button>
       <button type="button" value="retry" class="dialog-save">Повторить</button>
-    </footer>`;
+    </footer>`);
   document.body.append(dialog);
   const heading = dialog.querySelector('h2')!;
   const detail = dialog.querySelector('p')!;
@@ -30,8 +31,8 @@ export function mountDrawingSaves(status: HTMLElement, closeApi: DrawingCloseApi
       if (dialog.open) dialog.close();
       return;
     }
-    heading.textContent = recovery ? 'Не удалось сохранить рисунки' : 'Сохранение рисунков';
-    detail.textContent = recovery?.message ?? 'Дождитесь сохранения изменений. После этого Market Lens закроется.';
+    heading.textContent = recovery ? uiText('Не удалось сохранить рисунки') : uiText('Сохранение рисунков');
+    detail.textContent = recovery?.message ?? uiText('Дождитесь сохранения изменений. После этого Market Lens закроется.');
     keepOpen.hidden = !closeAttempt;
     retry.hidden = discard.hidden = !recovery;
     if (!dialog.open) dialog.showModal();
@@ -56,7 +57,7 @@ export function mountDrawingSaves(status: HTMLElement, closeApi: DrawingCloseApi
     if (!closeAttempt) return;
     closeAttempt = undefined;
     renderDialog();
-    void closeApi.respond(false).catch(report);
+    if ('respond' in closeApi) void closeApi.respond(false).catch(report);
   }
   keepOpen.onclick = keepWindowOpen;
   dialog.addEventListener('cancel', event => {
@@ -64,28 +65,34 @@ export function mountDrawingSaves(status: HTMLElement, closeApi: DrawingCloseApi
     keepWindowOpen();
   });
 
-  return {
-    async persist(write: () => Promise<void>): Promise<void> {
-      for (;;) {
-        setStatus('Рисунки сохраняются…');
-        try {
-          await write();
-          setStatus('Рисунки сохранены');
-          return;
-        } catch (error) {
-          setStatus('Изменение не сохранено');
-          const again = await new Promise<boolean>(decide => {
-            recovery = { message: marketError((error as Error).message), decide };
-            renderDialog();
-          });
-          if (!again) {
-            setStatus('Изменение отменено');
-            throw error;
-          }
+  async function persistWithRetry(write: () => Promise<void>) {
+    for (;;) {
+      setStatus(uiText('Рисунки сохраняются…'));
+      try {
+        await write();
+        setStatus(uiText('Рисунки сохранены'));
+        return;
+      } catch (error) {
+        setStatus(uiText('Изменение не сохранено'));
+        const again = await new Promise<boolean>(decide => {
+          recovery = { message: marketError((error as Error).message), decide };
+          renderDialog();
+        });
+        if (!again) {
+          setStatus(uiText('Изменение отменено'));
+          throw error;
         }
       }
+    }
+  }
+
+  return {
+    async persist(write: () => Promise<void>): Promise<void> {
+      const release = 'protectWrite' in closeApi ? closeApi.protectWrite() : undefined;
+      try { await persistWithRetry(write); } finally { release?.(); }
     },
     watch(drain: () => Promise<void>): Promise<void> {
+      if (!('watch' in closeApi)) return Promise.resolve();
       return closeApi.watch(() => {
         const attempt = closeAttempt = {};
         renderDialog();

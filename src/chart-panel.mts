@@ -1,6 +1,8 @@
+import { SOURCE_LABELS } from './localized-market.mts';
 import {mountPaneControls} from './pane-controls.mts';
 import {chartRequests,spotPolling} from './chart-requests.ts';
 import { captureIndicatorRanges, mountChartWheel, restoreIndicatorRanges, type IndicatorRanges } from './chart-wheel.mts';
+import { appLocale, translate as uiText } from './i18n.ts';
 import { init, dispose, type Chart, type Crosshair, type KLineData, type Period, type YAxis, type AxisRange } from 'klinecharts';
 import { type ChartAppearance } from './appearance.mts';
 import { intervalLabel, setSeriesStyle } from './chart-controls.mts';
@@ -8,7 +10,7 @@ import type { PanelView } from './chart-tabs.mts';
 import { indicatorConfig, separatePanes, fitIndicators, alignIndicatorAxis } from './indicators.mts';
 import { visibleOnInterval } from './drawing-settings.ts';
 import { alignLastPrice, candleCountdown, setPriceBadge } from './last-price.mts';
-import { isSpotSource, shiftBucket, SOURCE_LABELS, type Instrument, type MarketApi, type Page, type Interval } from './model.ts';
+import { isSpotSource, shiftBucket, type Instrument, type MarketDataApi, type DrawingStoreApi, type Page, type Interval } from './model.ts';
 import { readLayout } from './object-tree.mts';
 import type { ChartDrawings } from './drawings.mts';
 
@@ -20,7 +22,7 @@ export const caption = (view:PanelView) => [view.symbol,intervalLabel(view.inter
 export const sameMarket = (a:PanelView,b:PanelView) => ticker(a)===ticker(b) && a.interval===b.interval;
 export type PanelOptions = {
   mirrorAlerts:(chart:Chart,element:HTMLElement,instrument:Instrument)=>()=>void;
-  primary:Chart; content:HTMLElement; api:MarketApi; settings:()=>ChartAppearance;
+  primary:Chart; content:HTMLElement; api:MarketDataApi & Pick<DrawingStoreApi, 'drawings'>; settings:()=>ChartAppearance;
   periods:Record<Interval,Period>; precision:(view:PanelView)=>number;
   persist:()=>void;
   nextId:()=>number; drawings:ChartDrawings; onReady:()=>void;
@@ -45,13 +47,13 @@ export function mountPanel(options:PanelOptions, index:number, element:HTMLEleme
   legend.className='chart-legend';
   const status=document.createElement('div');
   status.className='panel-wait';
-  status.textContent='Загрузка свечей';
+  status.textContent=uiText('Загрузка свечей');
   element.replaceChildren(plot,heading,legend,status);
   element.setAttribute('aria-label',caption(view));
   const digits=options.precision(view);
-  const format=new Intl.NumberFormat('ru-RU',{minimumFractionDigits:digits,maximumFractionDigits:digits});
+  const format=new Intl.NumberFormat(appLocale,{minimumFractionDigits:digits,maximumFractionDigits:digits});
   const settings=options.settings();
-  const chart=init(plot,{locale:'ru-RU',timezone:settings.timezone,zoomAnchor:'cursor',
+  const chart=init(plot,{locale:appLocale,timezone:settings.timezone,zoomAnchor:'cursor',
     thousandsSeparator:primary.getThousandsSeparator(),
     formatter:{...primary.getFormatter(), formatExtendText:({data})=>remote && !liveError
       ? candleCountdown(data.timestamp,shiftBucket(data.timestamp,view.interval)-data.timestamp,Date.now()) : ''}
@@ -105,11 +107,11 @@ export function mountPanel(options:PanelOptions, index:number, element:HTMLEleme
     const {open,high,low,close}=bar;
     if(lastLegend&&open===lastLegend.open&&high===lastLegend.high&&low===lastLegend.low&&close===lastLegend.close)return;
     lastLegend={open,high,low,close,timestamp:bar.timestamp};
-    legend.textContent='ОТКР '+format.format(open)+'  МАКС '+format.format(high)+'  МИН '+format.format(low)+'  ЗАКР '+format.format(close);
+    legend.textContent=uiText('ОТКР ')+format.format(open)+uiText('  МАКС ')+format.format(high)+uiText('  МИН ')+format.format(low)+uiText('  ЗАКР ')+format.format(close);
   }
   function offline(flag:boolean) {
     liveError=flag;
-    heading.textContent=caption(view)+(flag?' · Нет связи':'');
+    heading.textContent=caption(view)+(flag?uiText(' · Нет связи'):'');
   }
   chart.subscribeAction('onCrosshairChange', event=>{
     const cursor=event as Crosshair|null;
@@ -160,7 +162,7 @@ export function mountPanel(options:PanelOptions, index:number, element:HTMLEleme
         if (type!=='init') return;
         seed=undefined;
         ready=!!page.bars.length;
-        status.textContent=ready?'':'Нет свечей';
+        status.textContent=ready?'':uiText('Нет свечей');
         offline(!!page.error);
         if (ready && saved) {
           restoreIndicatorRanges(chart,saved.indicatorRanges);
@@ -172,11 +174,11 @@ export function mountPanel(options:PanelOptions, index:number, element:HTMLEleme
         }
         show();
         setPriceBadge(chart,instrument,page.bars.at(-1));
-        void refreshDrawings().catch(()=>{if(!closed) status.textContent='Не удалось загрузить рисунки';});
+        void refreshDrawings().catch(()=>{if(!closed) status.textContent=uiText('Не удалось загрузить рисунки');});
         if (ready) options.onReady();
       } catch {
         if (closed) return;
-        if (type==='init') status.textContent='Не удалось загрузить свечи';
+        if (type==='init') status.textContent=uiText('Не удалось загрузить свечи');
         callback([]);
       }
     },

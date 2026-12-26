@@ -1,8 +1,8 @@
+import { translate as uiText } from './i18n.ts';
 import type { Chart, Crosshair } from 'klinecharts';
 import type { ChartAppearance } from './appearance.mts';
 import { imageScale, type ExportImage, type ImageAction } from './chart-image.ts';
 
-declare global { interface Window { exportImage: ExportImage } }
 type Context = CanvasRenderingContext2D;
 type Info = { symbol:string; caption:string; appearance:ChartAppearance };
 
@@ -137,7 +137,7 @@ function render(chart:Chart, host:HTMLElement, info:Info, inspect:(index?:number
   return canvas;
 }
 
-export function mountSnapshot(chart:Chart, host:HTMLElement, state:()=>Info|undefined, inspect:(index?:number)=>void) {
+export function mountSnapshot(exportImage:ExportImage, chart:Chart, host:HTMLElement, state:()=>Info|undefined, inspect:(index?:number)=>void) {
   const button = document.querySelector<HTMLButtonElement>('#snapshot')!;
   const menu = document.getElementById('snapshot-menu')!;
   const result = document.getElementById('snapshot-result')!;
@@ -153,7 +153,7 @@ export function mountSnapshot(chart:Chart, host:HTMLElement, state:()=>Info|unde
     menu.hidePopover();
     const info = state();
     if (!info || host.classList.contains('loading') || !chart.getDataList().length || !host.clientWidth || !host.clientHeight) {
-      notify('Нет данных для снимка. Дождитесь загрузки графика.');
+      notify(uiText('Нет данных для снимка. Дождитесь загрузки графика.'));
       return;
     }
     button.disabled = true;
@@ -163,11 +163,11 @@ export function mountSnapshot(chart:Chart, host:HTMLElement, state:()=>Info|unde
       canvas = render(chart,host,info,inspect);
       const blob = await new Promise<Blob|null>(resolve=>canvas!.toBlob(resolve,'image/png'));
       if (!blob) throw new Error('PNG unavailable');
-      const path = await window.exportImage(action, info.symbol, new Uint8Array(await blob.arrayBuffer()));
-      notify(action==='copy' ? 'Изображение скопировано' : 'Снимок сохранён в '+path);
+      const path = await exportImage(action, info.symbol, new Uint8Array(await blob.arrayBuffer()));
+      notify(action==='copy' ? uiText('Изображение скопировано') : uiText('Снимок сохранён в ')+path);
     } catch (error) {
-      console.error('Ошибка экспорта графика',error);
-      notify(action==='copy' ? 'Не удалось скопировать изображение.' : 'Не удалось сохранить снимок. Проверьте доступ к папке загрузок и свободное место.');
+      console.error(uiText('Ошибка экспорта графика'),error);
+      notify(action==='copy' ? uiText('Не удалось скопировать изображение.') : uiText('Не удалось сохранить снимок. Проверьте доступ к папке загрузок и свободное место.'));
     } finally {
       if (canvas) canvas.width = 0;
       button.disabled = false;

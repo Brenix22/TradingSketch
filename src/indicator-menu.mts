@@ -1,3 +1,4 @@
+import { translate as uiText } from './i18n.ts';
 import type { Indicator } from './indicators.mts';
 import type { Interval } from './model.ts';
 import {intervalPreset} from './indicator-view.ts';
@@ -43,7 +44,7 @@ export function mountIndicatorMenu(){
       const hint=document.createElement('small');hint.textContent=children?'›':run&&tip?.length&&tip.length<12?tip:'';
       if(panel===main)button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"><path d="'+(icons[icon]??'')+'"/></svg>';
       button.append(name,hint);panel.append(button);
-      if(!run&&!children){button.disabled=true;button.title=tip??'Недоступно для этого индикатора';}
+      if(!run&&!children){button.disabled=true;button.title=tip??uiText('Недоступно для этого индикатора');}
       const reveal=()=>{
         if(panel!==main||button===active)return;
         hideSub();
@@ -64,36 +65,36 @@ export function mountIndicatorMenu(){
     const group=(label:string,icon:string,children:Option[])=>option(main,[label],icon,children);
     const rule=()=>main.append(document.createElement('hr'));
     const range=(mode:Parameters<typeof intervalPreset>[1])=>()=>c.change({...item,hidden:false,view:{...item.view,ranges:intervalPreset(c.interval,mode)}});
-    add(c.alert?'Оповещение на текущем значении · '+c.name:'Добавить оповещение для '+c.name,c.alert,'alert',
-      c.alert?'':'Условия индикаторов пока не подключены к оповещениям');
-    add('Добавить индикатор на '+c.name,undefined,'add','Расчёт по другому индикатору пока недоступен');
-    add(c.favorite?'Удалить этот индикатор из Избранного':'Добавить этот индикатор в Избранное',c.toggleFavorite,'star','Сначала сохраните индикатор в библиотеке');
+    add(c.alert?uiText('Оповещение на текущем значении · ')+c.name:uiText('Добавить оповещение для ')+c.name,c.alert,'alert',
+      c.alert?'':uiText('Условия индикаторов пока не подключены к оповещениям'));
+    add(uiText('Добавить индикатор на ')+c.name,undefined,'add',uiText('Расчёт по другому индикатору пока недоступен'));
+    add(c.favorite?uiText('Удалить этот индикатор из Избранного'):uiText('Добавить этот индикатор в Избранное'),c.toggleFavorite,'star',uiText('Сначала сохраните индикатор в библиотеке'));
     rule();
-    group('Порядок слоёв','stack',[
-      ['Перенести поверх',()=>c.layer(Infinity)],['Отправить назад',()=>c.layer(-Infinity)],
-      ['На один слой вперёд',()=>c.layer(1)],['На один слой назад',()=>c.layer(-1)]
+    group(uiText('Порядок слоёв'),'stack',[
+      [uiText('Перенести поверх'),()=>c.layer(Infinity)],[uiText('Отправить назад'),()=>c.layer(-Infinity)],
+      [uiText('На один слой вперёд'),()=>c.layer(1)],[uiText('На один слой назад'),()=>c.layer(-1)]
     ]);
-    group('Видимость на интервалах','',[
-      ['Все интервалы',range('all')],['Только текущий интервал',range('only')],
-      ['Текущий интервал и выше',range('above')],['Текущий интервал и ниже',range('below')],['Настроить…',c.visibility]
+    group(uiText('Видимость на интервалах'),'',[
+      [uiText('Все интервалы'),range('all')],[uiText('Только текущий интервал'),range('only')],
+      [uiText('Текущий интервал и выше'),range('above')],[uiText('Текущий интервал и ниже'),range('below')],[uiText('Настроить…'),c.visibility]
     ]);
-    group('Переместить','move',[
-      ['На панель выше',()=>c.move('up')],['На панель ниже',()=>c.move('down')],
-      ['На основной график',c.separate?()=>c.move('chart'):undefined]
+    group(uiText('Переместить'),'move',[
+      [uiText('На панель выше'),()=>c.move('up')],[uiText('На панель ниже'),()=>c.move('down')],
+      [uiText('На основной график'),c.separate?()=>c.move('chart'):undefined]
     ]);
     const left=item.view?.side==='left';
     const side=(where:'left'|'right')=>()=>c.change({...item,view:{...item.view,side:where}});
-    group('Закрепить на шкале (сейчас '+(left?'слева':'справа')+')','scale',[
-      [(left?'':'✓ ')+'Справа',side('right')],[(left?'✓ ':'')+'Слева',side('left')]
+    group(uiText('Закрепить на шкале (сейчас ')+(left?uiText('слева'):uiText('справа'))+')','scale',[
+      [(left?'':'✓ ')+uiText('Справа'),side('right')],[(left?'✓ ':'')+uiText('Слева'),side('left')]
     ]);
     rule();
-    add('Об индикаторе…',c.info);add('Исходный код',c.source);
+    add(uiText('Об индикаторе…'),c.info);add(uiText('Исходный код'),c.source);
     rule();
-    add('Копировать',c.copy,'','Ctrl + C');
-    add(item.hidden?'Показать':'Скрыть',c.toggle,'hide');
-    add('Удалить',c.remove,'delete','Del');
-    rule();add('Дерево объектов',c.tree);
-    rule();add('Настройки…',c.settings,'settings');
+    add(uiText('Копировать'),c.copy,'','Ctrl + C');
+    add(item.hidden?uiText('Показать'):uiText('Скрыть'),c.toggle,'hide');
+    add(uiText('Удалить'),c.remove,'delete','Del');
+    rule();add(uiText('Дерево объектов'),c.tree);
+    rule();add(uiText('Настройки…'),c.settings,'settings');
     const box=anchor.getBoundingClientRect();
     const legend=anchor.closest('.pane-indicator');
     legend?.classList.add('menu-open');

@@ -30,6 +30,7 @@
       </button>
       <button id="alerts-button" type="button" aria-haspopup="dialog" title="Оповещения · Создать Alt+A" aria-label="Оповещения"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0c0 5 2 6 2 7H3c0-1 2-2 2-7ZM9 20q3 3 6 0"/></svg><span></span></button>
       <button id="chart-shortcuts-button" type="button" aria-label="Горячие клавиши" aria-haspopup="dialog" aria-controls="chart-shortcuts" title="Горячие клавиши (?)">?</button>
+      <button id="language-button" type="button" aria-label="Язык интерфейса" aria-haspopup="dialog" aria-controls="language-settings" title="Язык интерфейса">EN</button>
     </div>
   </div>
   <header class="app-header">
@@ -92,7 +93,6 @@
       <section id="chart-panel" class="chart-shell" role="tabpanel" aria-label="Рабочая область графика">
         <div class="drawing-toolbar" role="group" aria-label="Инструменты рисования">
           <button class="pointer-tool" type="button" data-tool="pointer" aria-pressed="true" aria-label="Указатель" title="Указатель (Esc)">↖</button>
-          <button id="tools-menu-button" type="button" aria-label="Инструменты рисования" aria-expanded="false" aria-controls="tools-menu" title="Инструменты рисования"><span class="rail-tools-icon" aria-hidden="true">▦</span><span class="tools-full-label" aria-hidden="true">Инструменты рисования</span><span class="tools-short-label" aria-hidden="true">Инструменты</span> <span aria-hidden="true">⌄</span></button>
           <div class="rail-spacer" aria-hidden="true"></div>
           <button id="ruler-tool" type="button" aria-label="Линейка" aria-pressed="false" title="Линейка (Shift + клик на графике)"><span class="object-icon" aria-hidden="true"></span></button>
           <label class="rail-magnet">
@@ -109,10 +109,12 @@
           <button id="favorites-toggle" type="button" aria-label="Скрыть избранные инструменты" aria-pressed="true" title="Показать или скрыть избранные инструменты">★</button>
           <div class="drawing-options" id="drawing-options-menu" popover="auto">
             <button id="drawing-visibility" type="button" aria-label="Скрыть все рисунки" aria-pressed="false" title="Скрыть рисунки (Ctrl+Alt+H)">◉</button>
+            <button id="tools-menu-button" type="button" aria-label="Инструменты рисования" aria-expanded="false" aria-controls="tools-menu">Поиск инструмента</button>
           </div>
         </div>
         <div id="tools-menu" class="tools-menu" hidden>
           <div class="tools-menu-heading"><strong>Инструменты рисования</strong><span>★ Избранное</span></div>
+          <input id="tool-search" type="search" placeholder="Поиск инструмента" aria-label="Поиск инструмента" autocomplete="off">
           <div id="tools-list"></div>
         </div>
         <div id="object-toolbar" class="object-toolbar" aria-label="Выбранный рисунок" role="group" hidden>
@@ -295,6 +297,14 @@
     <p id="workspace-feedback" role="status" hidden></p>
     <p id="workspace-empty">Сохранённых пространств пока нет.</p>
     <ul id="workspace-snapshots" aria-label="Сохранённые пространства"></ul>
+  </dialog>
+  <dialog id="language-settings" class="context-name-dialog" aria-labelledby="language-heading">
+    <h2 id="language-heading">Язык интерфейса</h2>
+    <form>
+      <label>Язык <select aria-label="Язык"><option value="en" translate="no">English</option><option value="ru" translate="no">Русский</option></select></label>
+      <p role="status"></p>
+      <footer><button type="button" data-language-cancel>Отмена</button><button type="submit">Применить</button></footer>
+    </form>
   </dialog>
   <dialog id="chart-shortcuts" aria-labelledby="chart-shortcuts-title">
     <header>

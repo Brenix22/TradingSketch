@@ -1,36 +1,37 @@
+import { translate as uiText } from './i18n.ts';
 const sections = [
-  ['График', [
-    ['Скачать изображение графика в PNG', 'Ctrl+Alt+S', 'снимок скриншот snapshot'],
-    ['Копировать изображение графика', 'Ctrl+Shift+S', 'снимок скриншот snapshot'],
-    ['Добавить оповещение по цене', 'Alt+A', 'алерт alert'],
-    ['Сбросить вид графика', 'Alt+R', 'reset view'],
-    ['Приблизить или отдалить график', 'Ctrl+↑ / Ctrl+↓', 'zoom'],
-    ['Сдвинуть график влево или вправо', 'Ctrl+← / Ctrl+→', 'pan scroll'],
-    ['Вернуться к последней свече', 'Кнопка «К последней»', 'latest return to live'],
-    ['Открыть поиск инструмента', 'Буква', 'symbol market search'],
-    ['Открыть выбор интервала', 'Цифра', 'interval timeframe таймфрейм']
+  [uiText('График'), [
+    [uiText('Скачать изображение графика в PNG'), 'Ctrl+Alt+S', 'снимок скриншот snapshot'],
+    [uiText('Копировать изображение графика'), 'Ctrl+Shift+S', 'снимок скриншот snapshot'],
+    [uiText('Добавить оповещение по цене'), 'Alt+A', 'алерт alert'],
+    [uiText('Сбросить вид графика'), 'Alt+R', 'reset view'],
+    [uiText('Приблизить или отдалить график'), 'Ctrl+↑ / Ctrl+↓', 'zoom'],
+    [uiText('Сдвинуть график влево или вправо'), 'Ctrl+← / Ctrl+→', 'pan scroll'],
+    [uiText('Вернуться к последней свече'), uiText('Кнопка «К последней»'), 'latest return to live'],
+    [uiText('Открыть поиск инструмента'), uiText('Буква'), 'symbol market search'],
+    [uiText('Открыть выбор интервала'), uiText('Цифра'), 'interval timeframe таймфрейм']
   ]],
-  ['Рисование', [
-    ['Линейка', 'Shift + клик по графику', 'ruler measure измерение'],
-    ['Прямоугольник', 'Alt+Shift+R', 'rectangle zone зона'],
-    ['Коррекция Фибоначчи', 'Alt+F', 'fibonacci retracement fib'],
-    ['Линия тренда', 'Alt+T', 'trend line'],
-    ['Горизонтальная линия', 'Alt+H', 'horizontal line'],
-    ['Вертикальная линия', 'Alt+V', 'vertical line'],
-    ['Временно включить сильный магнит', 'Удерживать Ctrl', 'magnet snap привязка'],
-    ['Выйти из инструмента рисования', 'Esc', 'escape cancel'],
-    ['Отменить действие', 'Ctrl+Z', 'undo отмена'],
-    ['Повторить действие', 'Ctrl+Y / Ctrl+Shift+Z', 'redo'],
-    ['Дублировать выбранный рисунок', 'Ctrl+D', 'duplicate copy'],
-    ['Удалить выбранный рисунок', 'Delete', 'delete remove'],
-    ['Показать или скрыть все рисунки', 'Ctrl+Alt+H', 'hide show drawings'],
-    ['Переименовать в дереве объектов', 'F2', 'object tree rename']
+  [uiText('Рисование'), [
+    [uiText('Линейка'), uiText('Shift + клик по графику'), 'ruler measure измерение'],
+    [uiText('Прямоугольник'), 'Alt+Shift+R', 'rectangle zone зона'],
+    [uiText('Коррекция Фибоначчи'), 'Alt+F', 'fibonacci retracement fib'],
+    [uiText('Линия тренда'), 'Alt+T', 'trend line'],
+    [uiText('Горизонтальная линия'), 'Alt+H', 'horizontal line'],
+    [uiText('Вертикальная линия'), 'Alt+V', 'vertical line'],
+    [uiText('Временно включить сильный магнит'), uiText('Удерживать Ctrl'), 'magnet snap привязка'],
+    [uiText('Выйти из инструмента рисования'), 'Esc', 'escape cancel'],
+    [uiText('Отменить действие'), 'Ctrl+Z', 'undo отмена'],
+    [uiText('Повторить действие'), 'Ctrl+Y / Ctrl+Shift+Z', 'redo'],
+    [uiText('Дублировать выбранный рисунок'), 'Ctrl+D', 'duplicate copy'],
+    [uiText('Удалить выбранный рисунок'), 'Delete', 'delete remove'],
+    [uiText('Показать или скрыть все рисунки'), 'Ctrl+Alt+H', 'hide show drawings'],
+    [uiText('Переименовать в дереве объектов'), 'F2', 'object tree rename']
   ]],
-  ['Вкладки и список котировок', [
-    ['Открыть новую вкладку графика', 'Ctrl+T', 'new tab'],
-    ['Закрыть текущую вкладку', 'Ctrl+W', 'close tab'],
-    ['Следующий инструмент списка', '↓ / Пробел', 'watchlist next arrow down space'],
-    ['Предыдущий инструмент списка', '↑ / Shift+Пробел', 'watchlist previous arrow up']
+  [uiText('Вкладки и список котировок'), [
+    [uiText('Открыть новую вкладку графика'), 'Ctrl+T', 'new tab'],
+    [uiText('Закрыть текущую вкладку'), 'Ctrl+W', 'close tab'],
+    [uiText('Следующий инструмент списка'), uiText('↓ / Пробел'), 'watchlist next arrow down space'],
+    [uiText('Предыдущий инструмент списка'), uiText('↑ / Shift+Пробел'), 'watchlist previous arrow up']
   ]]
 ] as const;
 

@@ -6,7 +6,7 @@ const hosts: Record<SpotSource,string> = {
   'bybit-spot':'https://api.bybit.com',
   'okx-spot':'https://www.okx.com'
 };
-import { composeBars } from './data.ts';
+import { composeBars } from './candles.ts';
 import { sourceInterval, DURATIONS, type Bar } from './model.ts';
 
 function exchangePeriod(source:SpotSource, interval:Interval):string {

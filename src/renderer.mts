@@ -1,10 +1,11 @@
+import { preferences, usePreferences } from './preferences.ts';
 import {chartRequests,spotPolling} from './chart-requests.ts';
 import {candleIndexAtOrAfter} from './drawing-magnet.mts';
 import { init, registerIndicator, registerLocale, utils, type AxisRange, type Crosshair, type KLineData, type Period, type YAxis } from 'klinecharts';
 import { chartAxisDate, crosshairDate } from './chart-date-format.mts';
 import { captureIndicatorRanges, restoreIndicatorRanges } from './chart-wheel.mts';
 import { alignLastPrice, candleCountdown, setPriceBadge } from './last-price.mts';
-import { marketError } from './market-errors.ts';
+import { displayedMarketError as marketError } from './market-errors.ts';
 import { instrumentBadge } from './chart-icons.mts';
 import { CHART_FONT, mountAppearance } from './appearance.mts';
 import { mountDrawingWorkspace } from './workspace-tools.mts';
@@ -28,13 +29,22 @@ import { isWatchInstrument, mountWatchlist } from './watchlists.mts';
 import { mountDialogDragging } from './dialog-drag.mts';
 import { mountDrawingPalette } from './drawing-palette.mts';
 import {
-  DETAILS, shiftBucket, SUPPORTED_INTERVALS, PRIMARY_SPOT_SYMBOLS, SOURCES, SOURCE_LABELS, SPOT_SOURCES, SYMBOLS, bucketStart, dailyCandleQuote, dailySessionStart,
-  instrumentParts, isContractInfo, isKnownSymbol, isSpotMarket, isSpotSource, isSpotSymbol, marketLabel, registerContracts, registerSpotMarkets,
-  spotMarketInfo, type ContractInfo, type DrawingCloseApi, type Instrument, type Interval, type MarketApi, type Page, type Quote, type Series,
+  DETAILS, shiftBucket, SUPPORTED_INTERVALS, PRIMARY_SPOT_SYMBOLS, SOURCES, SPOT_SOURCES, SYMBOLS, bucketStart, dailyCandleQuote, dailySessionStart,
+  instrumentParts, isContractInfo, isKnownSymbol, isSpotMarket, isSpotSource, isSpotSymbol, registerContracts, registerSpotMarkets,
+  spotMarketInfo, type ContractInfo, type Instrument, type Interval, type Page, type Quote, type Series,
   type Source, type SpotMarket, type SpotSource, type SymbolName
 } from './model.ts';
 
-declare global { interface Window { market: MarketApi; drawingClose: DrawingCloseApi } }
+import type { ChartPlatform } from './platform.ts';
+import { mountAccountSync } from './sync-ui.mts';
+import { appLanguage, appLocale, translateMarkup, translate as uiText, phrase as uiPhrase } from './i18n.ts';
+import { mountLanguageMenu } from './language-menu.mts';
+import { SOURCE_LABELS, marketLabel } from './localized-market.mts';
+
+export function startChart(platform: ChartPlatform) {
+  usePreferences(platform.preferences);
+  document.documentElement.lang = appLanguage;
+  translateMarkup(document.body);
 
 const get = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const importButton = get<HTMLButtonElement>('import');
@@ -43,7 +53,7 @@ const progress = get('backfill-progress');
 const emptyChart = get('empty-chart');
 const status = get('status');
 const ohlc = get('ohlc');
-const api = window.market;
+const api = platform.market;
 const mainLoads=chartRequests(api,0);
 const intervalLoads=chartRequests(api,17);
 mountDialogDragging();
@@ -51,7 +61,7 @@ mountDrawingPalette();
 performance.mark('analogue-renderer-start');
 
 function preference<T extends string>(name: string, values: readonly T[], fallback: T): T {
-  const saved = localStorage.getItem(name) as T | null;
+  const saved = preferences.getItem(name) as T | null;
   return saved && values.includes(saved) ? saved : fallback;
 }
 
@@ -62,7 +72,7 @@ const spotListings = new Map<SpotSource,SpotMarket[]>();
 const addedContracts = new Map<SymbolName, ContractInfo>();
 const catalog = new Map<SymbolName, ContractInfo>();
 try {
-  const saved: unknown = JSON.parse(localStorage.getItem(contractsKey) ?? '[]');
+  const saved: unknown = JSON.parse(preferences.getItem(contractsKey) ?? '[]');
   if (Array.isArray(saved)) {
     for (const item of saved.filter(isContractInfo)) {
       addedContracts.set(item.symbol, item);
@@ -71,7 +81,7 @@ try {
   }
 } catch { /* An unreadable catalog must not block the built-in charts. */ }
 try {
-  const saved: unknown = JSON.parse(localStorage.getItem(spotSelectionsKey) ?? '[]');
+  const saved: unknown = JSON.parse(preferences.getItem(spotSelectionsKey) ?? '[]');
   if (Array.isArray(saved)) {
     const records = saved.filter(isSpotMarket);
     registerSpotMarkets(records);
@@ -80,7 +90,7 @@ try {
 } catch { /* The public catalog can recover unreadable metadata. */ }
 
 function persistContracts(): void {
-  localStorage.setItem(contractsKey, JSON.stringify([...addedContracts.values()]));
+  preferences.setItem(contractsKey, JSON.stringify([...addedContracts.values()]));
 }
 
 async function searchCatalog(): Promise<readonly SymbolName[]> {
@@ -102,7 +112,7 @@ async function searchCatalog(): Promise<readonly SymbolName[]> {
 }
 
 let source = preference('source', SOURCES, 'demo');
-const savedSymbol = localStorage.getItem('symbol');
+const savedSymbol = preferences.getItem('symbol');
 let symbol: SymbolName = (isSpotSource(source) ? isSpotSymbol(savedSymbol) : isKnownSymbol(savedSymbol))
   ? savedSymbol as SymbolName : 'BTCUSDT';
 let interval = preference('interval', SUPPORTED_INTERVALS, '5m');
@@ -130,10 +140,10 @@ const periods = Object.fromEntries(SUPPORTED_INTERVALS.map(k => [k,{
   type:({m:'minute',h:'hour',d:'day',w:'week',M:'month'} as Record<string,Period['type']>)[k.slice(-1)],
   span:parseInt(k)
 }])) as Record<Interval,Period>;
-const date = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeZone: 'UTC' });
+const date = new Intl.DateTimeFormat(appLocale, { dateStyle: 'medium', timeZone: 'UTC' });
 let chartDate = date;
-let time = new Intl.DateTimeFormat('ru-RU', { timeStyle: 'short', timeZone: 'UTC' });
-const priceFormat = (digits: number) => new Intl.NumberFormat('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+let time = new Intl.DateTimeFormat(appLocale, { timeStyle: 'short', timeZone: 'UTC' });
+const priceFormat = (digits: number) => new Intl.NumberFormat(appLocale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 function instrumentPrecision(ticker: SymbolName, feed: Source = source): number {
   const contract = isSpotSource(feed) ? spotMarketInfo(`${feed}:${ticker}`) : addedContracts.get(ticker);
   if (!contract) return 2;
@@ -144,8 +154,8 @@ let price = priceFormat(2);
 let digits = 2;
 const watchPrice = priceFormat(2);
 const wholePrice = priceFormat(0);
-const compact = new Intl.NumberFormat('ru-RU', { notation: 'compact', maximumFractionDigits: 2 });
-const watchCompact = new Intl.NumberFormat('ru-RU', { notation: 'compact', maximumFractionDigits: 1, signDisplay:'exceptZero' });
+const compact = new Intl.NumberFormat(appLocale, { notation: 'compact', maximumFractionDigits: 2 });
+const watchCompact = new Intl.NumberFormat(appLocale, { notation: 'compact', maximumFractionDigits: 1, signDisplay:'exceptZero' });
 const activeInstrument = (): Instrument => `${source}:${symbol}`;
 const remoteSource = (feed: Source) => feed === 'binance' || isSpotSource(feed);
 const spotSymbols = (feed: SpotSource) => new Set(spotListings.get(feed)?.map(item=>instrumentParts(item.instrument)[1]) ?? [
@@ -158,7 +168,7 @@ function keepMarketMetadata(instrument: Instrument): void {
   const contract = catalog.get(ticker);
   if (spot && spotSelections.get(instrument) !== spot) {
     spotSelections.set(instrument,spot);
-    localStorage.setItem(spotSelectionsKey,JSON.stringify([...spotSelections.values()]));
+    preferences.setItem(spotSelectionsKey,JSON.stringify([...spotSelections.values()]));
   } else if (feed === 'binance' && contract && !addedContracts.has(ticker)) {
     addedContracts.set(ticker,contract);
     persistContracts();
@@ -189,15 +199,15 @@ registerLocale('ru-RU', { time: 'Время', open: 'Открытие', high: '�
 const crosshairBadge = { backgroundColor: '#000000', color: '#ffffff', family: CHART_FONT,
   size: 12, paddingTop: 3, paddingBottom: 3, paddingLeft: 5, paddingRight: 5, borderRadius: 2 };
 const chart = init('chart', {
-  locale: 'ru-RU',
-  thousandsSeparator: { sign: ' ', format: value => String(value)
+  locale: appLocale,
+  thousandsSeparator: { sign: appLanguage==='ru' ? ' ' : ',', format: value => appLanguage==='ru' ? String(value)
     .replace(/^(-?)(\d+)/, (_, sign, whole) => sign + whole.replace(/\B(?=(\d{3})+(?!\d))/g, ' '))
-    .replace(/(\d)\.(?=\d)/, '$1,') },
+    .replace(/(\d)\.(?=\d)/, '$1,') : String(value).replace(/^(-?)(\d+)/,(_,sign,whole)=>sign+whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')) },
   formatter: { formatBigNumber: value => compact.format(Number(value)),
     formatDate: ({ dateTimeFormat, timestamp, template, type }) => {
       const timeZone = dateTimeFormat.resolvedOptions().timeZone;
-      if (type === 'crosshair') return crosshairDate(timestamp, timeZone, template.includes('HH'));
-      const tick = type === 'xAxis' ? chartAxisDate(timestamp, timeZone, template) : undefined;
+      if (type === 'crosshair') return crosshairDate(timestamp, timeZone, template.includes('HH'),appLocale);
+      const tick = type === 'xAxis' ? chartAxisDate(timestamp, timeZone, template,appLocale) : undefined;
       return tick ?? utils.formatDate(dateTimeFormat, timestamp, template);
     },
     formatExtendText: ({ data }) => remoteSource(source) && !liveError
@@ -304,13 +314,13 @@ updateFormatters(appearance.settings.precision, appearance.settings.timezone);
 function updateFormatters(precision: number | 'auto', timezone: string): void {
   digits = precision === 'auto' ? instrumentPrecision(symbol) : precision;
   price = priceFormat(digits);
-  chartDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeZone: timezone });
-  time = new Intl.DateTimeFormat('ru-RU', { timeStyle: 'short', timeZone: timezone });
+  chartDate = new Intl.DateTimeFormat(appLocale, { dateStyle: 'medium', timeZone: timezone });
+  time = new Intl.DateTimeFormat(appLocale, { timeStyle: 'short', timeZone: timezone });
   get('timezone').textContent = timezone === 'UTC' ? 'UTC' : new Intl.DateTimeFormat('ru', { timeZone: timezone, timeZoneName: 'shortOffset' }).formatToParts().find(part => part.type === 'timeZoneName')!.value;
   get('timezone').title = timezone;
 }
 
-const { drawings, setTreeIndicators } = mountDrawingWorkspace(chart, api, window.drawingClose, () => haveBars, error => {
+const { drawings, setTreeIndicators } = mountDrawingWorkspace(chart, api, platform.drawingClose, () => haveBars, error => {
   report(error instanceof Error ? error.message : String(error));
 }, activeInstrument, () => interval, {
   tab: () => historyKey(),
@@ -328,6 +338,7 @@ const { drawings, setTreeIndicators } = mountDrawingWorkspace(chart, api, window
 });
 refreshTreeIndicators = () => setTreeIndicators(indicators.treeItems());
 refreshTreeIndicators();
+mountAccountSync(api,()=>drawings.whenIdle(),platform.accountSync);
 const paperOrders = mountPaperOrders(activeInstrument);
 
 function showOhlc(bar?: KLineData): void {
@@ -341,7 +352,7 @@ function showOhlc(bar?: KLineData): void {
 }
 
 let shownOhlc: KLineData | undefined;
-const legend = ['', 'ОТКР', 'МАКС', 'МИН', 'ЗАКР', 'Объём'].map(label => {
+const legend = ['', uiText('ОТКР'), uiText('МАКС'), uiText('МИН'), uiText('ЗАКР'), uiText('Объём')].map(label => {
   const field = document.createElement('span');
   const value = document.createElement('strong');
   field.append(`${label} `, value);
@@ -386,7 +397,7 @@ chart.subscribeAction('onCrosshairChange', event => {
   showOhlc(bar ?? lastBar);
 });
 const chartHost = get('chart');
-mountSnapshot(chart,chartHost,()=>haveBars ? {
+mountSnapshot(platform.exportImage,chart,chartHost,()=>haveBars ? {
   symbol, caption:[symbol,intervalLabel(interval),marketLabel(source)].join(' · '), appearance:appearance.settings
 } : undefined,indicators.inspect);
 function allowScaleToResize(event: Event): void {
@@ -439,22 +450,22 @@ chartHost.addEventListener('keydown', event => {
   const range = chart.getVisibleRange();
   if (next < range.from || next >= range.to) chart.scrollToTimestamp(bar.timestamp);
   showOhlc(bar);
-  inspection.textContent = `${legend[0].textContent}. Открытие ${legend[1].textContent}, максимум ${legend[2].textContent}, минимум ${legend[3].textContent}, закрытие ${legend[4].textContent}, объём ${legend[5].textContent}.`;
+  inspection.textContent = uiPhrase`${legend[0].textContent}. Открытие ${legend[1].textContent}, максимум ${legend[2].textContent}, минимум ${legend[3].textContent}, закрытие ${legend[4].textContent}, объём ${legend[5].textContent}.`;
 });
 
 function setStatusForPage(earliest?: number, issue?: string, verified = false): void {
   if (remoteSource(source)) {
     if (verified && !issue) lastVerified = Date.now();
-    const stamp = lastVerified ? ` · Последняя проверка ${time.format(lastVerified)}` : '';
-    if (issue) message(`${haveBars ? 'Свечи не обновлены' : 'Источник данных недоступен'} · ${marketError(issue)}${stamp}`, 'error');
-    else if (historyError) message(`Исторические свечи недоступны · ${marketError(historyError)}${stamp}`, 'error');
-    else if (lastVerified) message(`${SOURCE_LABELS[source]} · обновлено в ${time.format(lastVerified)}`, 'online');
+    const stamp = lastVerified ? uiPhrase` · Последняя проверка ${time.format(lastVerified)}` : '';
+    if (issue) message(`${haveBars ? uiText('Свечи не обновлены') : uiText('Источник данных недоступен')} · ${marketError(issue)}${stamp}`, 'error');
+    else if (historyError) message(uiPhrase`Исторические свечи недоступны · ${marketError(historyError)}${stamp}`, 'error');
+    else if (lastVerified) message(uiPhrase`${SOURCE_LABELS[source]} · обновлено в ${time.format(lastVerified)}`, 'online');
   }
   else if (issue ?? historyError) report((issue ?? historyError)!);
-  else if (source === 'demo') message('Демоданные · смоделированные свечи');
-  else message('Данные CSV · сохранены на этом компьютере');
+  else if (source === 'demo') message(uiText('Демоданные · смоделированные свечи'));
+  else message(uiText('Данные CSV · сохранены на этом компьютере'));
   get('history').textContent = source === 'binance' && earliest
-    ? `Торгуется с ${date.format(earliest)}` : '';
+    ? uiPhrase`Торгуется с ${date.format(earliest)}` : '';
 }
 
 get('dismiss-line-alert').addEventListener('click', () => { get('line-alert').hidden = true; });
@@ -509,7 +520,7 @@ chart.setDataLoader({
         callback(rows, { backward: !reachedLatest && rows.length > 0 });
         if (reachedLatest) showQuote(quoteBars());
         if (page.error) report(page.error);
-        else if (!rows.length) report('На следующем участке нет свечей. Можно вернуться к последней свече.');
+        else if (!rows.length) report(uiText('На следующем участке нет свечей. Можно вернуться к последней свече.'));
       } catch (error) {
         if (token !== generation) return;
         callback([]);
@@ -541,7 +552,7 @@ chart.setDataLoader({
       if (type === 'init') {
         haveBars = result.bars.length > 0;
         showEmpty(haveBars ? undefined : source === 'import'
-          ? (result.error ? marketError(result.error) : `Для ${symbol} импортируйте CSV с интервалом ${intervalLabel(interval)} или меньше.`) : 'Нет свечей. Проверьте источник данных или нажмите «К последней свече».');
+          ? (result.error ? marketError(result.error) : uiPhrase`Для ${symbol} импортируйте CSV с интервалом ${intervalLabel(interval)} или меньше.`) : uiText('Нет свечей. Проверьте источник данных или нажмите «К последней свече».'));
         setStatusForPage(result.earliest, result.error, haveBars);
         liveError = Boolean(result.error);
         if (remoteSource(source)) {
@@ -559,7 +570,7 @@ chart.setDataLoader({
         else if (haveBars && viewport && !unavailable) restoreViewport(viewport);
         if (unavailable) {
           unrestoredViewport = viewport;
-          report('Сохранённый участок графика недоступен. Показаны доступные свечи.');
+          report(uiText('Сохранённый участок графика недоступен. Показаны доступные свечи.'));
         }
         showQuote(historyQuotes ?? result.bars);
         chartHost.classList.remove('loading');
@@ -573,7 +584,7 @@ chart.setDataLoader({
     } catch (error) {
       if (token !== generation) return;
       if (type === 'init') setStatusForPage(undefined, (error as Error).message);
-      if (type === 'init') showEmpty('Не удалось загрузить график. Выберите другой источник.');
+      if (type === 'init') showEmpty(uiText('Не удалось загрузить график. Выберите другой источник.'));
       if (type === 'init') get('chart').classList.remove('loading');
       if (type === 'init') {
         liveError = true;
@@ -631,7 +642,7 @@ chart.setDataLoader({
       }
       showQuote(quoteBars());
       if (crossed.length) {
-        get('line-alert-message').textContent = symbol+' · пересечение: '+crossed.map(d => d.name ??
+        get('line-alert-message').textContent = symbol+uiText(' · пересечение: ')+crossed.map(d => d.name ??
           (d.kind === 'zone' ? d.anchors.map(anchor => price.format(anchor.value)).join('–') : price.format(d.anchors[0].value))).join(', ');
         get('line-alert').hidden = false;
       }
@@ -703,6 +714,14 @@ let dismissChartMenu = () => {};
 const pricePane = 'candle_pane';
 type ManualAxis = YAxis & { getAutoCalcTickFlag(): boolean; setAutoCalcTickFlag(flag: boolean): void; setRange(range: AxisRange): void };
 const viewportByTab = new Map<string, Map<string, Viewport>>();
+const languageViewportKey = 'language-switch-viewports';
+try {
+  const saved = sessionStorage.getItem(languageViewportKey);
+  sessionStorage.removeItem(languageViewportKey);
+  if (saved) {
+    for (const [tab,views] of JSON.parse(saved) as [string,[string,Viewport][]][]) viewportByTab.set(tab,new Map(views));
+  }
+} catch { /* The chart can still open with its usual saved tab layout. */ }
 const viewportKey = () => `${activeInstrument()}:${interval}`;
 const tabViewports = () => viewportByTab.get(historyKey() ?? '');
 const savedViewport = () => tabViewports()?.get(viewportKey());
@@ -894,16 +913,16 @@ function updateView(initialView?: IntervalWindow | 'latest', configureChart?: ()
   inspectedTime = undefined;
   chartHost.classList.add('loading');
   historyButton.hidden = source !== 'binance' && !download;
-  localStorage.setItem('source', source);
-  localStorage.setItem('symbol', symbol);
-  localStorage.setItem('interval', interval);
+  preferences.setItem('source', source);
+  preferences.setItem('symbol', symbol);
+  preferences.setItem('interval', interval);
   get('instrument-title').textContent = symbol;
   get('object-symbol').textContent = symbol;
   get('object-symbol').title = SOURCE_LABELS[source];
   const market = get('market-type');
   market.textContent = marketLabel(source);
   market.title = SOURCE_LABELS[source];
-  get('symbol-picker-button').setAttribute('aria-label',`Поиск инструментов · ${symbol} · ${SOURCE_LABELS[source]}`);
+  get('symbol-picker-button').setAttribute('aria-label',uiPhrase`Поиск инструментов · ${symbol} · ${SOURCE_LABELS[source]}`);
   get('instrument-name').textContent = instrumentLabel(symbol);
   get('history').textContent = '';
   chartControls.updateInterval(interval);
@@ -911,7 +930,7 @@ function updateView(initialView?: IntervalWindow | 'latest', configureChart?: ()
   const instrument = activeInstrument();
   chartControls.rememberMarket(instrument);
   for (const [listing, button] of watchRows) button.setAttribute('aria-current', String(listing === instrument));
-  message('Загрузка свечей', 'waiting');
+  message(uiText('Загрузка свечей'), 'waiting');
   showQuote([]);
   showEmpty();
   configureChart?.();
@@ -928,8 +947,8 @@ function updateView(initialView?: IntervalWindow | 'latest', configureChart?: ()
 }
 
 const groups: { label: string; symbols: readonly SymbolName[] }[] = [
-  { label: 'Криптовалюты', symbols: SYMBOLS.slice(0, 3) },
-  { label: 'Индексы и энергоносители', symbols: SYMBOLS.slice(3) }
+  { label: uiText('Криптовалюты'), symbols: SYMBOLS.slice(0, 3) },
+  { label: uiText('Индексы и энергоносители'), symbols: SYMBOLS.slice(3) }
 ];
 const quoteCells = new Map<Instrument, { last: HTMLElement; change: HTMLElement; percent: HTMLElement }>();
 const watchGroups = new Map<HTMLDetailsElement, HTMLButtonElement[]>();
@@ -945,16 +964,16 @@ function rowFor(instrument: Instrument): HTMLButtonElement {
   button.dataset.instrument = instrument;
   const flagKey = 'watchlist-flag-' + instrument;
   const refreshFlag = () => {
-    const saved = localStorage.getItem(flagKey);
-    const flagged = (saved ?? (feed === 'binance' ? localStorage.getItem('watchlist-flag-' + ticker) : null)) === 'true';
+    const saved = preferences.getItem(flagKey);
+    const flagged = (saved ?? (feed === 'binance' ? preferences.getItem('watchlist-flag-' + ticker) : null)) === 'true';
     button.dataset.flagged = String(flagged);
     const name = `${ticker} · ${SOURCE_LABELS[feed]} · ${instrumentLabel(ticker)}`;
-    button.title = name + (flagged ? ' · Снять метку' : ' · Поставить метку') + ' (F)';
-    button.setAttribute('aria-label', name + (flagged ? ', с меткой' : ''));
+    button.title = name + (flagged ? uiText(' · Снять метку') : uiText(' · Поставить метку')) + ' (F)';
+    button.setAttribute('aria-label', name + (flagged ? uiText(', с меткой') : ''));
   };
   const toggleFlag = (event: Event) => {
     event.preventDefault();
-    localStorage.setItem(flagKey, String(button.dataset.flagged !== 'true'));
+    preferences.setItem(flagKey, String(button.dataset.flagged !== 'true'));
     refreshFlag();
   };
   button.addEventListener('watchlist:flag', toggleFlag);
@@ -1078,7 +1097,7 @@ function selectInterval(choice: Interval): void {
       const page = await loadPageAtAnchor(request, latest, anchor, newerPageBars, intervalLoads);
       if (pendingInterval !== pending) return;
       if (!page) {
-        throw new Error(`Свечи ${intervalLabel(choice)} за ${chartDate.format(left)} недоступны. Сохранён текущий вид графика.`);
+        throw new Error(uiPhrase`Свечи ${intervalLabel(choice)} за ${chartDate.format(left)} недоступны. Сохранён текущий вид графика.`);
       }
       // Only a successful, still-current historical switch belongs in the history.
       recordNavigation(request);
@@ -1112,7 +1131,7 @@ function sortWatchlist(): void {
     const direction = button.dataset.watchSort === sortField ? sortDirection : 'original';
     button.setAttribute('aria-pressed', String(direction !== 'original'));
     const label = button.querySelector('span')!.textContent;
-    button.setAttribute('aria-label', direction === 'original' ? `Сортировать по полю «${label}»` : `${label}, ${direction === 'ascending' ? 'по возрастанию' : 'по убыванию'}`);
+    button.setAttribute('aria-label', direction === 'original' ? uiPhrase`Сортировать по полю «${label}»` : `${label}, ${direction === 'ascending' ? uiText('по возрастанию') : uiText('по убыванию')}`);
     button.querySelector('.sort-direction')!.textContent = direction === 'ascending' ? '↑' : direction === 'descending' ? '↓' : '';
   }
   const field = sortField;
@@ -1137,7 +1156,7 @@ function sortWatchlist(): void {
 }
 const watchDisplay = mountWatchlist(watchGroups, () => {
   sortDirection = 'original';
-  localStorage.setItem('watch-sort-direction', sortDirection);
+  preferences.setItem('watch-sort-direction', sortDirection);
   renderWatchQuotes();
   void refreshWatchQuotes();
 }, { searchCatalog: searchWatchMarkets, rowFor });
@@ -1147,8 +1166,8 @@ for (const header of headers) {
     sortDirection = field !== sortField || sortDirection === 'original' ? 'ascending'
       : sortDirection === 'ascending' ? 'descending' : 'original';
     sortField = field;
-    localStorage.setItem('watch-sort-field', sortField);
-    localStorage.setItem('watch-sort-direction', sortDirection);
+    preferences.setItem('watch-sort-field', sortField);
+    preferences.setItem('watch-sort-direction', sortDirection);
     sortWatchlist();
   });
 }
@@ -1233,7 +1252,7 @@ function renderWatchQuote(instrument: Instrument): void {
       cell.replaceChildren(abbreviated,precise);
     }
   }
-  const names = {price:'Цена',change:'Изменение',percent:'Изменение, %'};
+  const names = {price:uiText('Цена'),change:uiText('Изменение'),percent:uiText('Изменение, %')};
   const row = watchRows.get(instrument)!;
   if (quote && display.columns.length) row.setAttribute('aria-description',display.columns.map(column => `${names[column]} ${exact[column]}`).join(' · '));
   else row.removeAttribute('aria-description');
@@ -1310,8 +1329,8 @@ async function readWatchQuotes() {
   const updated = counts.reduce((total, count) => total + count, 0);
   const available = [...requested].filter(instrument => currentWatchQuote(instrument)).length;
   watchStatus.hidden = updated === polled && available===requested.size;
-  watchStatus.textContent = !available ? 'Котировки недоступны.'
-    : updated < polled && available===requested.size ? 'Показаны последние доступные котировки.' : 'Часть котировок недоступна.';
+  watchStatus.textContent = !available ? uiText('Котировки недоступны.')
+    : updated < polled && available===requested.size ? uiText('Показаны последние доступные котировки.') : uiText('Часть котировок недоступна.');
   sortWatchlist();
 }
 let watchVisible=false;
@@ -1379,16 +1398,17 @@ function returnToLatest(): void {
 }
 
 const chartControls = mountChartControls(chart, () => haveBars, selectMarket, selectInterval, searchMarkets, loadSearchMarkets, activeInstrument, returnToLatest, changeView);
-const alerts=mountAlerts(chart,chartHost,activeInstrument,()=>interval,searchMarkets,loadSearchMarkets,async instrument=>{
+const alerts=mountAlerts(platform.priceAlerts,chart,chartHost,activeInstrument,()=>interval,searchMarkets,loadSearchMarkets,async instrument=>{
   const [feed,ticker]=instrument.split(':');
   if (feed==='binance'&&!isKnownSymbol(ticker)) {
     await searchCatalog();
     registerContracts([...catalog.values()]);
-    if (!isKnownSymbol(ticker)) throw Error('Контракт недоступен. Проверьте подключение к Binance.');
+    if (!isKnownSymbol(ticker)) throw Error(uiText('Контракт недоступен. Проверьте подключение к Binance.'));
   }
   if (activeInstrument()!==instrument) applyMarket(instrument);
 },keepMarketMetadata);
 dismissChartMenu = mountChartMenu({
+  copyPrice: platform.copyPrice,
   createAlert:alerts.create,drawingAlert:alerts.onDrawing,
   chart, host:chartHost, drawings, paper:paperOrders, isReady:() => haveBars, reset:chartControls.resetView,
   openObjects:sidebar.openObjects, openSettings:appearance.open, interval:() => interval,
@@ -1419,31 +1439,31 @@ historyButton.addEventListener('click', () => doAction((async () => {
   download = session;
   const request = { instrument: activeInstrument(), interval };
   const label = `${symbol} ${intervalLabel(interval)}`;
-  historyButton.textContent = 'Приостановить загрузку';
+  historyButton.textContent = uiText('Приостановить загрузку');
   progress.hidden = false;
-  progress.textContent = `Загружаются данные ${label}`;
+  progress.textContent = uiPhrase`Загружаются данные ${label}`;
   try {
     while (!session.cancelled) {
       const result = await api.backfill(request);
       progress.textContent = result.done
-        ? `${label} · история сохранена начиная с ${date.format(result.before)}`
-        : `${label} · сохранены данные начиная с ${date.format(result.before)}`;
+        ? uiPhrase`${label} · история сохранена начиная с ${date.format(result.before)}`
+        : uiPhrase`${label} · сохранены данные начиная с ${date.format(result.before)}`;
       if (result.done) return;
       await new Promise(resolve => setTimeout(resolve, 650));
     }
-    progress.textContent = `${label} · загрузка приостановлена`;
+    progress.textContent = uiPhrase`${label} · загрузка приостановлена`;
   } catch (error) {
-    progress.textContent = `${label} · загрузка приостановлена`;
+    progress.textContent = uiPhrase`${label} · загрузка приостановлена`;
     throw error;
   } finally {
     download = undefined;
     historyButton.disabled = false;
     historyButton.hidden = source !== 'binance';
-    historyButton.textContent = 'Загрузить историю';
+    historyButton.textContent = uiText('Загрузить историю');
   }
 })()));
 importButton.addEventListener('click', () => doAction((async () => {
-  if (!isKnownSymbol(symbol)) throw new Error('Для импорта CSV выберите тикер из локального списка.');
+  if (!isKnownSymbol(symbol)) throw new Error(uiText('Для импорта CSV выберите тикер из локального списка.'));
   importButton.disabled = true;
   const originTab = historyKey();
   const originGeneration = generation;
@@ -1524,7 +1544,14 @@ tabs = mountChartTabs(
 );
 get('chart-type').addEventListener('change', () => tabs?.sync());
 tabs.start();
+mountLanguageMenu(async()=>{
+  await drawings.whenIdle();
+  rememberViewport();
+  tabs?.sync();
+  sessionStorage.setItem(languageViewportKey,JSON.stringify([...viewportByTab].map(([tab,views])=>[tab,[...views]])));
+});
 watchVisible=visibleWatchlist();
 mountNamedWorkspaces(tabs);
 renderWatchQuotes();
 void refreshWatchQuotes();
+}
