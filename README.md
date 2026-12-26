@@ -1,19 +1,56 @@
-# Market Lens
+<div align="center">
+  <img src="ui/icon.png" width="76" alt="">
+  <h1>Market Lens</h1>
+  <p>Compare spot and perpetual markets side by side, annotate charts and revisit your analysis on Windows.</p>
+  <p><strong>Windows desktop</strong> · TypeScript · Electron · KLineChart · SQLite</p>
+  <p><a href="#quick-start">Quick start</a> · <a href="#compare-two-bitcoin-markets">Compare two Bitcoin markets</a> · <a href="#workspace-guide">Workspace guide</a></p>
+</div>
 
-Market Lens is a standalone Windows app for charting five instruments, inspecting price and volume, and annotating charts. Demo mode uses simulated candles and starts without an account.
+## What you can do
 
-## Run on Windows
+| Task | In Market Lens |
+| --- | --- |
+| Compare prices | Open chart tabs or split the workspace. Link the crosshair and time range while keeping each market’s drawings separate. |
+| Study a setup | Mark zones, snap lines to candles, and adjust entry, stop and target levels on the chart. |
+| Follow a market | Organize watchlists, set price alerts and browse older candles while the latest quote updates. |
+| Revisit an idea | Save workspaces, import OHLCV files and inspect locally cached history. |
 
-Open `Market Lens.exe` from the packaged folder. Keep its accompanying files in that folder. To run from source with Node.js 24 and npm:
+## Quick start
+
+Use **Windows**, **Node.js 24** and **npm**. From the repository directory, run the following commands.
 
 ```powershell
 npm ci
 npm start
 ```
 
-`npm test` runs the data and drawing tests. `npm run build` compiles TypeScript and bundles the renderer. Run `node scripts/smoke.mjs` after building for the Electron interaction test. `npm run package` creates a standalone Windows folder under the versioned `release` directory.
+The interface is in Russian. Choose **Локальные → Demo** to explore simulated candles without an exchange account.
 
-## Use the workspace
+## Compare two Bitcoin markets
+
+1. Open **BTCUSDT** on **Binance Futures**.
+2. Use the layout button next to **Рабочие пространства** to split the chart side by side.
+3. Select the second pane and choose **BTCUSDT** on **Binance Spot**. Keep market linking off.
+4. Link the crosshair and time range to inspect the same move on both markets. Draw a zone on one chart and switch between them to see how each keeps its own annotations.
+
+| Source | Available data |
+| --- | --- |
+| Binance Futures | USDT perpetuals with live candle updates and historical backfill |
+| Binance Spot, Bybit Spot, OKX Spot | Public spot candles where listed |
+| Local | Simulated candles and imported CSV files |
+
+## Build and test
+
+| Command | Result |
+| --- | --- |
+| `npm test` | Run the automated tests |
+| `npm run build` | Compile TypeScript and bundle the chart interface |
+| `node scripts/smoke.mjs` | Exercise the Electron interface after building |
+| `npm run package` | Create a Windows application folder under `release` |
+
+Keep **Market Lens.exe** together with the other files in its packaged folder.
+
+## Workspace guide
 
 - Click the layout icon immediately before **Рабочие пространства**. The second row splits the chart side by side or top to bottom. Drag the divider to adjust the split or double-click it to restore equal sizes. Click a panel to activate its blue frame before using the watchlist, interval picker, drawing tools or indicators. Switching to one chart shows the first panel and retains the other markets for later.
 - The layout menu can link the market, interval, crosshair, time and visible date range. Only the crosshair is linked initially. Time aligns the rightmost visible candle while keeping each zoom level. Date range also adjusts bar spacing within the chart engine’s limits. Drawings still belong to their exchange and symbol and respect their interval visibility. Each tab and named workspace keeps its layout.
