@@ -76,6 +76,7 @@ export function mountAlertPanel(host:HTMLElement,actions:Actions) {
   const filters=panel.querySelector<HTMLElement>('.alert-filters')!;
   const [symbolFilter,statusFilter]=panel.querySelectorAll('select');
   const tray=panel.querySelector<HTMLInputElement>('#alert-tray')!;
+  if(document.documentElement.hasAttribute('data-web')) tray.closest('label')!.remove();
   const banner=panel.querySelector('p')!;
   const list=document.getElementById('alert-list')!;
   const tooltip=document.createElement('div');

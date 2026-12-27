@@ -10,7 +10,7 @@ export function tradeFeed(source:Source,symbol:SymbolName) {
     case 'binance': return {url:'wss://fstream.binance.com/market/ws/'+lower+'@aggTrade'};
     case 'binance-spot': return {url:'wss://data-stream.binance.vision/ws/'+lower+'@trade'};
     case 'bybit-spot': return {url:'wss://stream.bybit.com/v5/public/spot', subscribe:{op:'subscribe',args:['publicTrade.'+symbol]}};
-    case 'okx-spot': return {url:'wss://ws.okx.com:8443/ws/v5/public',subscribe:{op:'subscribe',args:[{channel:'trades',instId:pair}]}};
+    case 'okx-spot': return {url:'wss://ws.okx.com/ws/v5/public',subscribe:{op:'subscribe',args:[{channel:'trades',instId:pair}]}};
     default: throw Error(uiText('Нет потока сделок'));
   }
 }

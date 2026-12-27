@@ -1,4 +1,4 @@
-import { localizedMarkup as uiMarkup, translate as uiText } from './i18n.ts';
+import { appLanguage, localizedMarkup as uiMarkup, translate as uiText } from './i18n.ts';
 import { preferences } from './preferences.ts';
 import type { Chart } from 'klinecharts';
 import { type Instrument, type Interval } from './model.ts';
@@ -71,6 +71,15 @@ export function mountAlerts(api:AlertAPI,chart:Chart,host:HTMLElement,active:()=
   document.body.append(editor);
   const el=<T extends HTMLElement=HTMLInputElement>(key:string)=>document.getElementById('alert-'+key) as T;
   const select=(key:string)=>el<HTMLSelectElement>(key);
+  const web=document.documentElement.hasAttribute('data-web');
+  const deliveryName=web?(appLanguage==='ru'?'Браузер':'Browser'):'Windows';
+  if(web){
+    const desktop=el('desktop');
+    desktop.closest('label')!.replaceChildren(desktop,appLanguage==='ru'?' Уведомление браузера':' Browser notification');
+    desktop.disabled=!globalThis.Notification || Notification.permission==='denied';
+    el('upload').hidden=true;
+    select('sound').options[2].hidden=true;
+  }
   let snapshot:Snapshot={alerts:[],log:[],feeds:{},native:true,tray:false,custom:'',warning:''};
   let editing:string|undefined;
   let attached:Target|undefined;
@@ -129,7 +138,7 @@ export function mountAlerts(api:AlertAPI,chart:Chart,host:HTMLElement,active:()=
     const label=select('condition').selectedOptions[0]?.text??'';
     const note=el('message').value||el('name').value||[select('market').value.split(':')[1],label,attached?attached.name:el('price').value].filter(Boolean).join(' ');
     el('summary').textContent=note;el('summary').title=note;
-    el('delivery').textContent=[uiText('Приложение'),el('desktop').checked?'Windows':'',sound()!=='off'?uiText('Звук'):''].filter(Boolean).join(', ');
+    el('delivery').textContent=[uiText('Приложение'),el('desktop').checked?deliveryName:'',sound()!=='off'?uiText('Звук'):''].filter(Boolean).join(', ');
     select('condition').title=label;
     el('hint').textContent=/^(demo|import):/.test(select('market').value)?uiText('Статичные данные. Для срабатываний выберите биржевой рынок.'):
       attached?.kind&&isPositionKind(attached.kind)?uiText('Один сигнал на входе, затем один на стопе или цели.'):
@@ -175,7 +184,7 @@ export function mountAlerts(api:AlertAPI,chart:Chart,host:HTMLElement,active:()=
     el('name').value=a?.name??'';
     el('message').value=a?.message??'';
     el('expiry').value=a?.expires && a.expires>Date.now()?localTime(a.expires):'';
-    el('desktop').checked=a?.desktop??true;
+    el('desktop').checked=a?.desktop??!el('desktop').disabled;
     select('sound').value=a?.sound??preferences.getItem('alert-sound')??'bell';
     if (!sound()||(sound()==='custom'&&!snapshot.custom)) select('sound').value='bell';
     el('volume').value=String(a?.volume??preferences.getItem('alert-volume')??65);

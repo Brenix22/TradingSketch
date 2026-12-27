@@ -39,6 +39,9 @@ function initialFavorites(): Set<DrawingKind> {
     const saved: unknown = JSON.parse(preferences.getItem('drawing-favorites') ?? 'null');
     if (Array.isArray(saved)) return new Set(saved.filter(value => tools.has(value)));
   } catch { /* Recover preferences by using the default tools. */ }
+  if (document.documentElement.hasAttribute('data-web') && matchMedia('(min-width:600px) and (min-height:521px), (min-width:1001px)').matches) {
+    return new Set<DrawingKind>(['longPosition','shortPosition','horizontalRay','level','parallelChannel','zone','verticalLine','fibChannel','path','trend','marker','note']);
+  }
   return new Set(['longPosition', 'shortPosition', 'horizontalRay', 'level', 'parallelChannel', 'zone', ...FAVORITE_TOOLS]);
 }
 

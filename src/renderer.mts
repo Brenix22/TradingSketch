@@ -22,6 +22,7 @@ import { mountIndicators } from './indicators.mts';
 import { mountChartTabs } from './chart-tabs.mts';
 import type { PanelView } from './chart-tabs.mts';
 import type { Viewport } from './chart-panel.mts';
+import { decodeViews, encodeViews, webViewKey } from './web-viewport.ts';
 import { mountSplitScreen } from './split-screen.mts';
 import { mountNamedWorkspaces } from './named-workspaces.mts';
 import { createNavigationHistory } from './chart-history.mts';
@@ -41,7 +42,7 @@ import { appLanguage, appLocale, translateMarkup, translate as uiText, phrase as
 import { mountLanguageMenu } from './language-menu.mts';
 import { SOURCE_LABELS, marketLabel } from './localized-market.mts';
 
-export function startChart(platform: ChartPlatform) {
+export function startChart(platform: ChartPlatform, headerLayout?: (compact: () => void) => void, loginMarket?: Instrument) {
   usePreferences(platform.preferences);
   document.documentElement.lang = appLanguage;
   translateMarkup(document.body);
@@ -649,7 +650,7 @@ chart.setDataLoader({
       try { paperOrders.update(request.instrument, latest, previous, history, (timestamp,count)=>shiftBucket(timestamp,request.interval,count)); }
       catch (error) { report(error instanceof Error ? error.message : String(error)); }
     };
-    if (isSpotSource(source)) {
+    if (isSpotSource(source) && !api.streamsSpot) {
       let disposed = false;
       const polling=spotPolling(async()=>{
           const bars = await api.refresh(request,0);
@@ -715,11 +716,12 @@ const pricePane = 'candle_pane';
 type ManualAxis = YAxis & { getAutoCalcTickFlag(): boolean; setAutoCalcTickFlag(flag: boolean): void; setRange(range: AxisRange): void };
 const viewportByTab = new Map<string, Map<string, Viewport>>();
 const languageViewportKey = 'language-switch-viewports';
+const webSession = document.documentElement.hasAttribute('data-web');
 try {
-  const saved = sessionStorage.getItem(languageViewportKey);
+  const saved = sessionStorage.getItem(languageViewportKey) ?? (webSession ? preferences.getItem(webViewKey) : null);
   sessionStorage.removeItem(languageViewportKey);
   if (saved) {
-    for (const [tab,views] of JSON.parse(saved) as [string,[string,Viewport][]][]) viewportByTab.set(tab,new Map(views));
+    for (const [tab,views] of decodeViews(saved)) viewportByTab.set(tab,views);
   }
 } catch { /* The chart can still open with its usual saved tab layout. */ }
 const viewportKey = () => `${activeInstrument()}:${interval}`;
@@ -1351,7 +1353,7 @@ get('watchlist-panel').addEventListener('toggle',event=>{
 },true);
 
 const sidebar = mountSidebar(document.querySelector<HTMLElement>('.workspace')!);
-mountCompactHeader();
+mountCompactHeader(headerLayout);
 mountChartShortcuts();
 mountFavoriteToolbar();
 function searchMarkets(): Instrument[] {
@@ -1543,12 +1545,24 @@ tabs = mountChartTabs(
   rememberViewport
 );
 get('chart-type').addEventListener('change', () => tabs?.sync());
-tabs.start();
+tabs.start(loginMarket);
+if (webSession) {
+  // Mobile browsers often suspend the page without dispatching beforeunload.
+  const checkpoint = () => {
+    try {
+      rememberViewport();
+      tabs?.sync(); // also captures inactive panels before serializing
+      preferences.setItem(webViewKey,encodeViews(viewportByTab));
+    } catch (error) { console.warn('Could not save chart viewport',error); }
+  };
+  document.addEventListener('visibilitychange',()=>{ if (document.hidden) checkpoint(); });
+  window.addEventListener('pagehide',checkpoint);
+}
 mountLanguageMenu(async()=>{
   await drawings.whenIdle();
   rememberViewport();
   tabs?.sync();
-  sessionStorage.setItem(languageViewportKey,JSON.stringify([...viewportByTab].map(([tab,views])=>[tab,[...views]])));
+  sessionStorage.setItem(languageViewportKey,encodeViews(viewportByTab));
 });
 watchVisible=visibleWatchlist();
 mountNamedWorkspaces(tabs);

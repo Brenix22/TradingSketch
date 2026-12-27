@@ -239,6 +239,7 @@ export function dailyCandleQuote(symbol: SymbolName, candle?: Pick<Bar, 'timesta
 }
 
 export interface MarketDataApi {
+  readonly streamsSpot?: boolean;
   cancelLoads(slot:number): Promise<void>;
   bars(request: PageRequest, slot?:number): Promise<Page>;
   refresh(request: Series, slot?:number): Promise<Bar[]>;

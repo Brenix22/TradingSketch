@@ -1,4 +1,4 @@
-export function mountCompactHeader() {
+export function mountCompactHeader(headerLayout?: (compact: () => void) => void) {
   const header = document.querySelector<HTMLElement>('.app-header')!;
   const menu = document.getElementById('header-menu')!;
   const more = document.getElementById('header-more')!;
@@ -21,8 +21,10 @@ export function mountCompactHeader() {
     if (phone.matches) menu.prepend(quote);
     else instrument.append(quote);
   }
-  compact.addEventListener('change', layout);
-  phone.addEventListener('change', layout);
+  if (!headerLayout) {
+    compact.addEventListener('change', layout);
+    phone.addEventListener('change', layout);
+  }
   menu.addEventListener('click', event => {
     if (!(event.target instanceof Element)) return;
     if (event.target.closest('#latest, #average, #import')) {
@@ -36,5 +38,6 @@ export function mountCompactHeader() {
       more.focus();
     }
   }, true);
-  layout();
+  if (headerLayout) headerLayout(layout);
+  else layout();
 }

@@ -1,5 +1,7 @@
 ![TradingSketch — Desktop charting for Windows](docs/media/banner.svg)
 
+**[Launch TradingSketch Web](https://tradingsketch.web.app)** · Desktop, tablet and phone · No installation required
+
 **One symbol, two markets, separate drawings.** Line up Bitcoin spot and perpetual candles, mark a level on either chart and return to your saved workspace. Start with simulated data or follow public exchange feeds.
 
 [![Download TradingSketch for Windows x64](https://img.shields.io/badge/Download_Windows_x64-v0.4.0-116856?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.0/Market-Lens-0.4.0-Windows-x64.zip)
@@ -182,7 +184,13 @@ npm start
 
 ## Roadmap
 
-A browser edition for phones, tablets and desktops is in development. The packaged download above is for Windows x64.
+### Run the web edition
+
+With Node.js 24 installed, run `npm ci` and `npm run start:web`, then open http://127.0.0.1:4173. Use `npm run build:web` to build static assets. The development server also provides a fallback for public market requests.
+
+Local builds run as a guest by default. To enable sign-in, register your own Firebase web app, enable Google and email/password authentication, authorize your hostname and set these build environment variables: `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN` (your project.firebaseapp.com hostname), `FIREBASE_PROJECT_ID` and `FIREBASE_APP_ID`. These client values are visible in the resulting browser bundle. Never supply admin keys or private credentials.
+
+The hosted site supports Google and email sign-in. Account data, watchlists and drawings remain local to each browser profile and origin. Alerts require an open tab. Cross-device workspace sync is not part of this release.
 
 ## License
 

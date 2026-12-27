@@ -256,7 +256,7 @@ dialog input, dialog select { width: 100%; min-width: 0; min-height: 34px; color
   .chart-toolbar, .drawing-toolbar { padding-inline: 8px; }
   .chart-toolbar button { padding-inline: 5px; }
 }
-@media (max-width: 760px), (max-width: 1000px) and (max-height: 520px) {
+@media (max-width: 700px), (max-width: 1000px) and (max-height: 520px) {
   .app-header { padding-inline: 10px; }
   .workspace, .workspace[data-sidebar-visible="false"] { grid-template-columns: minmax(0, 1fr); }
   #sidebar-divider { display: none; }

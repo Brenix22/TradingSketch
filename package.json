@@ -1,10 +1,10 @@
 {
   "name": "tradingsketch",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "license": "GPL-3.0-only",
   "productName": "TradingSketch",
   "private": true,
-  "description": "A local Windows market charting and research workspace.",
+  "description": "Charting workspace for Windows and the web.",
   "main": "dist/main.js",
   "scripts": {
     "build": "tsc -p tsconfig.json && esbuild src/desktop.mts --bundle --minify --platform=browser --target=chrome150 --outfile=dist/ui.js",
@@ -12,10 +12,14 @@
     "build:sync": "tsc --noEmit --target es2022 --module node16 --strict --skipLibCheck --allowImportingTsExtensions cloud/sync-worker.ts && esbuild cloud/sync-worker.ts --bundle --platform=browser --format=esm --target=es2022 --outfile=dist/cloud/sync-worker.mjs",
     "start": "npm run build && electron .",
     "test": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-test-coverage --test test/*.test.ts",
-    "package": "npm run build && electron-packager . \"TradingSketch\" --platform=win32 --out=release/v%npm_package_version% --overwrite --asar --icon=ui/icon.ico --ignore=^/reports --ignore=^/market-lens --ignore=^/src --ignore=^/test --ignore=^/docs --ignore=^/release --ignore=^/tsconfig --ignore=^/scripts --ignore=^/[.]smoke"
+    "package": "npm run build && electron-packager . \"TradingSketch\" --platform=win32 --out=release/v%npm_package_version% --overwrite --asar --icon=ui/icon.ico --ignore=^/reports --ignore=^/market-lens --ignore=^/src --ignore=^/test --ignore=^/docs --ignore=^/release --ignore=^/tsconfig --ignore=^/scripts --ignore=^/[.]smoke",
+    "build:web": "node scripts/web.mjs",
+    "start:web": "node scripts/web.mjs --serve",
+    "build:cloudflare": "node scripts/web.mjs --cloudflare"
   },
   "dependencies": {
-    "klinecharts": "10.1.1"
+    "klinecharts": "10.1.1",
+    "firebase": "^12.19.0"
   },
   "devDependencies": {
     "@electron/packager": "^20.0.0",

@@ -56,6 +56,7 @@ export function mountNamedWorkspaces(tabs: Pick<ReturnType<typeof mountChartTabs
       open.addEventListener('click', () => {
         dialog.close();
         tabs.restore(layout);
+        button.dispatchEvent(new CustomEvent('workspace-selected',{detail:name}));
       });
       row.append(open);
       return row;
@@ -87,6 +88,7 @@ export function mountNamedWorkspaces(tabs: Pick<ReturnType<typeof mountChartTabs
     try {
       workspaces.set(name, tabs.snapshot());
       preferences.setItem(storageKey, JSON.stringify(Array.from(workspaces, ([name, layout]) => ({ name, layout }))));
+      button.dispatchEvent(new CustomEvent('workspace-selected',{detail:name}));
       render();
       input.value = '';
       report(uiPhrase`Пространство «${name}» сохранено.`);

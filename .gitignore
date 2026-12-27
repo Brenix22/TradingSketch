@@ -50,3 +50,10 @@
 !/docs/build.md
 !/docs/charts.md
 !/docs/releasing.md
+
+!/scripts/web.mjs
+!/scripts/web-assets.mjs
+!/scripts/market-proxy.mjs
+!/scripts/cloudflare-worker.mjs
+!/scripts/cloudflare-headers
+/src/firebase-config.ts

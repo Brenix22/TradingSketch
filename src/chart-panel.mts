@@ -34,7 +34,7 @@ export function mountPanel(options:PanelOptions, index:number, element:HTMLEleme
   const loads=chartRequests(api,index+1);
   const instrument=ticker(view);
   const request={instrument,interval:view.interval};
-  const streamed=view.source==='binance';
+  const streamed=view.source==='binance'||(api.streamsSpot && isSpotSource(view.source));
   const remote=streamed || isSpotSource(view.source);
   let liveError=false, closed=false, more=true, ready=false;
   let disconnect=()=>{};

@@ -196,6 +196,7 @@ export function mountChartTabs(read: () => View, apply: (view: View) => void,
   }
   create.addEventListener('click', open);
   document.addEventListener('keydown', event => {
+    if (list.closest('[hidden]') || !list.getClientRects().length) return;
     if (event.isComposing || event.altKey || document.querySelector('dialog[open]') || create.closest('[inert]')) return;
     const modifier = event.ctrlKey || event.metaKey;
     const key = event.key.toLowerCase();
@@ -216,9 +217,16 @@ export function mountChartTabs(read: () => View, apply: (view: View) => void,
     event.stopImmediatePropagation();
     action();
   }, true);
-  window.addEventListener('beforeunload', sync);
+  if (!document.documentElement.hasAttribute('data-web')) window.addEventListener('beforeunload', sync);
   return {
-    start: () => activate(active(), false),
+    start: (first?:Instrument) => {
+      if(first){
+        const [source,symbol]=instrumentParts(first);
+        const view=active().view;
+        Object.assign(view,{source,symbol});
+      }
+      activate(active(), false);
+    },
     sync,
     snapshot(): TabLayout {
       sync();

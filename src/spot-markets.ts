@@ -9,7 +9,7 @@ const hosts: Record<SpotSource,string> = {
 import { composeBars } from './candles.ts';
 import { sourceInterval, DURATIONS, type Bar } from './model.ts';
 
-function exchangePeriod(source:SpotSource, interval:Interval):string {
+export function exchangePeriod(source:SpotSource, interval:Interval):string {
   if (source==='bybit-spot') return ({'1d':'D','1w':'W','1M':'M'} as Record<string,string>)[interval] ?? String(DURATIONS[interval]/60000);
   if (interval.endsWith('m')) return interval;
   return interval.toUpperCase() + (DURATIONS[interval]>=DURATIONS['6h']?'utc':'');

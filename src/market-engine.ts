@@ -5,6 +5,7 @@ import { validDrawingSettings } from './drawing-settings.ts';
 import { validAttachment } from './drawing-attachment.ts';
 import { binanceBars, binanceCatalog } from './binance.ts';
 import { spotBars, spotCatalog, spotPageSize } from './spot-markets.ts';
+import { trimSnapshots } from './stream-cache.ts';
 import { connectBinanceCandles, type KlineUpdate } from './binance-live.ts';
 import { calculatePosition, isPositionKind, normalizePositionAnchors, positionSpec } from './position.ts';
 import { aggregate, composedLimit, bucketStart, coarserIntervals, demoCandles, parseCsv, validateInterval } from './candles.ts';
@@ -41,6 +42,7 @@ export async function createMarketEngine(store: MarketRepository, publish: (even
   const consumers=new Map<number,AbortController>();
   const localPageSize = 1200;
   const remotePageSize = 1000;
+  let demoSeries: { symbol: SymbolName; interval: Interval; bars: Bar[] } | undefined;
   registerContracts(await store.contracts());
   for (const source of SPOT_SOURCES) registerSpotMarkets(await store.spotMarkets(source));
   let catalogFreshUntil = 0;
@@ -98,6 +100,7 @@ export async function createMarketEngine(store: MarketRepository, publish: (even
       for (const [slot,id] of feed.clients) if (matches(slot,id)) feed.clients.delete(slot);
       if (!feed.clients.size) { liveFeeds.delete(key); feed.stop(); }
     }
+    trimSnapshots(streamedCandles,liveFeeds,remoteRequests);
   }
 
   function validatedSeries(request: Series) {
@@ -184,14 +187,16 @@ export async function createMarketEngine(store: MarketRepository, publish: (even
     } finally {
       group.pending--;
       if (group.pending === 0) remoteRequests.delete(key);
+      trimSnapshots(streamedCandles,liveFeeds,remoteRequests);
     }
   }
 
   function startLive(id: number, request: Series, last?: number, slot=0): void {
     const [source, symbol] = validatedSeries(request);
     const { interval } = request;
-    const boundary = bucketStart(DETAILS[symbol].start, interval);
-    if (source !== 'binance' || !Number.isSafeInteger(id) || id < 1
+    const spot = isSpotSource(source) ? source : undefined;
+    const boundary = source==='binance' ? bucketStart(DETAILS[symbol].start, interval) : 0;
+    if ((!spot && source !== 'binance') || !Number.isSafeInteger(id) || id < 1
         || (last !== undefined && (!Number.isSafeInteger(last) || last < boundary || bucketStart(last, interval) !== last))) {
       throw new Error('Invalid live candle subscription.');
     }
@@ -206,21 +211,26 @@ export async function createMarketEngine(store: MarketRepository, publish: (even
     }
     const clients = new Map([[slot,id]]);
     const streamed = streamedCandles.get(key) ?? new Map<number, KlineUpdate>();
+    streamedCandles.delete(key);
     streamedCandles.set(key, streamed);
     const send = (event: LiveCandleEvent) => {
       for (const client of clients.values()) publish({ ...event, id:client });
     };
-    const base = sourceInterval(interval);
+    const base = sourceInterval(interval,spot);
+    const pageSize = spot ? spotPageSize(spot) : remotePageSize;
     const parts = new Map<number,Bar>();
     const stop = connectBinanceCandles({
-      symbol, interval:base, group:interval, last,
+      symbol, interval:base, group:interval, last, spot,
       previous: last === undefined || base!==interval ? undefined : streamed.get(last),
       async recover(start, before) {
         const history: Bar[] = [];
         for (let cursor = start; cursor < before;) {
-          const rows = await loadRemote(recovery, candleKey, symbol, base, { limit:remotePageSize, start: cursor, before }, undefined, before);
+          const end = spot ? Math.min(before,shiftBucket(cursor,base,pageSize)) : before;
+          const rows = await loadRemote(recovery, candleKey, symbol, base, { limit:pageSize, start: cursor, before:end }, undefined, end,spot);
+          if (spot && (!rows.length || rows[0].timestamp!==cursor || contiguousTail(rows,base,end).length!==rows.length))
+            throw Error('Incomplete spot candle history');
           history.push(...rows);
-          if (rows.length < remotePageSize) break;
+          if (rows.length < pageSize && !spot) break;
           cursor = shiftBucket(rows.at(-1)!.timestamp,base);
           if (!clients.size) break;
         }
@@ -250,7 +260,7 @@ export async function createMarketEngine(store: MarketRepository, publish: (even
         const pending = store.putBars(candleKey, interval, base === interval ? [bar] : [...history,bar]);
         if (pending) void pending.catch(error => send({id,state:'reconnecting',error:String(error)}));
         if (bar.timestamp===bucketStart(Date.now(),interval))
-          prices.observe('binance',symbol,bar.close,interval==='1d'?bar.open:undefined);
+          prices.observe(spot??'binance',symbol,bar.close,interval==='1d'?bar.open:undefined);
         streamed.set(bar.timestamp, update);
         // Requests in flight also keep their own per-timestamp write ordering.
         if (streamed.size > 2) streamed.delete(streamed.keys().next().value!);
@@ -261,6 +271,7 @@ export async function createMarketEngine(store: MarketRepository, publish: (even
       status: (state, error) => send({ id, state, error })
     });
     liveFeeds.set(key, { clients, stop });
+    trimSnapshots(streamedCandles,liveFeeds,remoteRequests);
   }
 
   function contiguousTail(rows: Bar[], interval: Interval, before?: number): Bar[] {
@@ -276,19 +287,27 @@ export async function createMarketEngine(store: MarketRepository, publish: (even
     if (before !== undefined && (!Number.isSafeInteger(before) || before <= 0)) throw new Error('Invalid history boundary.');
     if (isSpotSource(source)) return getSpotPage(get,source,symbol,candleCacheKey(instrument),interval,before);
     const capacity = source === 'binance' ? composedLimit(remotePageSize,interval) : localPageSize;
+    if (source === 'demo') {
+      // Deterministic Demo history needs only one series in memory. The first
+      // page can render without writing a year's worth of candles to storage.
+      if (demoSeries?.symbol !== symbol || demoSeries.interval !== interval) {
+        demoSeries = { symbol, interval, bars: demoCandles(symbol, interval) };
+      }
+      const { bars } = demoSeries;
+      let end = bars.length;
+      if (before !== undefined) {
+        while (end > 0 && bars[end - 1].timestamp >= before) end--;
+      }
+      const start = Math.max(0, end - capacity);
+      return { bars: bars.slice(start, end), more: start > 0 };
+    }
     if (source === 'import') {
       const derived = await importedPage(instrument, interval, capacity, before);
       if (derived) return derived;
-    }
-    const candleKey = candleCacheKey(instrument);
-    if (source !== 'binance') {
-      let bars = await store.bars(candleKey, interval, capacity + 1, before);
-      if (source === 'demo' && before === undefined && bars.length === 0) {
-        await store.putBars(instrument, interval, demoCandles(symbol, interval));
-        bars = await store.bars(instrument, interval, capacity + 1);
-      }
+      const bars = await store.bars(instrument, interval, capacity + 1, before);
       return { bars: bars.slice(-capacity), more: bars.length > capacity };
     }
+    const candleKey = candleCacheKey(instrument);
 
     const start = DETAILS[symbol].start;
     const boundary = bucketStart(start, interval);

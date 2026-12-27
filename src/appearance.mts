@@ -287,9 +287,17 @@ export function mountAppearance(chart: Chart, chartHost: HTMLElement, onChange?:
   const canvas = chartHost.parentElement ?? chartHost;
   const shell = chartHost.closest<HTMLElement>('.chart-shell') ?? canvas;
   let priceScale: HTMLElement | null = null;
-  const scaleObserver = new ResizeObserver(entries => {
-    const width = entries[0]?.contentRect.width ?? 0;
-    shell.style.setProperty('--appearance-scale-offset', `${width}px`);
+  let scaleFrame: number | undefined;
+  const scaleOffset = '--appearance-scale-offset';
+  const scaleObserver = new ResizeObserver(([entry]) => {
+    if (entry?.target !== priceScale) return;
+    if (scaleFrame !== undefined) cancelAnimationFrame(scaleFrame);
+    const offset = `${entry.contentRect.width}px`;
+    // The offset can resize the observed OHLC legend. Apply it outside this observer delivery.
+    scaleFrame = requestAnimationFrame(() => {
+      scaleFrame = undefined;
+      if (shell.style.getPropertyValue(scaleOffset) !== offset) shell.style.setProperty(scaleOffset, offset);
+    });
   });
   const watermark = document.createElement('div');
   watermark.className = 'appearance-watermark';
@@ -373,8 +381,12 @@ export function mountAppearance(chart: Chart, chartHost: HTMLElement, onChange?:
       scale.dataset.priceScale = 'right';
       scale.addEventListener('dblclick', resetPriceScale);
       scaleObserver.disconnect();
-      scaleObserver.observe(scale);
+      if (scaleFrame !== undefined) {
+        cancelAnimationFrame(scaleFrame);
+        scaleFrame = undefined;
+      }
       priceScale = scale;
+      scaleObserver.observe(scale);
     }
     if (chart.getTimezone() !== settings.timezone) chart.setTimezone(settings.timezone);
 

@@ -55,6 +55,7 @@ export function browserPlatform(services: BrowserServices, choose = selectCsv): 
     priceAlerts, copyPrice, exportImage: exportPng,
     drawingClose: { protectWrite: () => protectBrowserWrite(window) },
     market: {
+      streamsSpot: true,
       cancelLoads: slot => data.cancelLoads(slot),
       bars: (...args) => data.bars(...args),
       refresh: (...args) => data.refresh(...args),

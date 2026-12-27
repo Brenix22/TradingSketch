@@ -11,7 +11,8 @@ export function mountSidebar(workspace: HTMLElement) {
   const toggle = document.querySelector<HTMLButtonElement>('#sidebar-toggle')!;
   const close = workspace.querySelector<HTMLButtonElement>('#sidebar-close')!;
   const backdrop = workspace.querySelector<HTMLElement>('#sidebar-backdrop')!;
-  const compact = window.matchMedia('(max-width: 760px), (max-width: 1000px) and (max-height: 520px)');
+  const phoneMax=document.documentElement.hasAttribute('data-web')?599:700;
+  const compact = window.matchMedia(`(max-width: ${phoneMax}px), (max-width: 1000px) and (max-height: 520px)`);
   const widthKey = 'sidebar-width';
   const visibilityKey = 'sidebar-visible';
   const panelKey = 'sidebar-panel';
@@ -23,7 +24,9 @@ export function mountSidebar(workspace: HTMLElement) {
   let preferredWidth = savedWidth > 0 && Number.isFinite(savedWidth) ? savedWidth : defaultWidth;
   let visibleWidth = preferredWidth;
   let drag: { id: number; startX: number; startWidth: number } | undefined;
-  let desktopVisible = preferences.getItem(visibilityKey) !== 'false';
+  const narrowTablet = document.documentElement.hasAttribute('data-web') && matchMedia('(max-width: 800px)').matches;
+  const savedVisibility = preferences.getItem(visibilityKey);
+  let desktopVisible = savedVisibility === null ? !narrowTablet : savedVisibility !== 'false';
   let drawerVisible = false;
   let activeTab = tabs.find(tab => tab.id === preferences.getItem(panelKey)) ?? tabs[0];
   const isVisible = () => compact.matches ? drawerVisible : desktopVisible;
