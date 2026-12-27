@@ -2,19 +2,57 @@ import type {Preferences} from './preferences.ts';
 import {readList} from './watchlist-model.ts';
 
 export function profileStorage(storage:Preferences,uid:string):Preferences {
-  const prefix='ts.user.'+encodeURIComponent(uid)+':';
+  return scopedStorage(storage,'ts.user.'+encodeURIComponent(uid)+':');
+}
+
+export function guestStorage(storage:Preferences,separate=false):Preferences {
+  if(separate)return scopedStorage(storage,'ts.guest:');
+  // Old browsers can have chart tabs without ever saving the implicit stock lists.
+  if(!storage.getItem('guest-tools-v2')){
+    const list=storage.getItem('watchlist-membership');
+    const favorites=storage.getItem('drawing-favorites');
+    const stock=['BTCUSDT','ETHUSDT','SOLUSDT','SPYUSDT','CLUSDT'].map(s=>'binance:'+s);
+    const oldTools=['longPosition','shortPosition','horizontalRay','level','parallelChannel','zone','verticalLine','fibChannel','path','trend','marker','note'];
+    try {
+      if(list){
+        const state=readList([],JSON.parse(list));
+        if(state.sections.every(s=>s.id.startsWith('group-')) && JSON.stringify(state.visible)===JSON.stringify(stock) &&
+          JSON.stringify(state.sections.flatMap(s=>s.symbols))===JSON.stringify(stock)){
+          storage.setItem('legacy-guest-watchlist',list);
+          storage.removeItem('watchlist-membership');
+        }
+      }
+      if(favorites && JSON.stringify(JSON.parse(favorites))===JSON.stringify(oldTools)){
+        storage.setItem('legacy-guest-favorites',favorites);
+        storage.removeItem('drawing-favorites');
+      }
+      const last=storage.getItem('drawing-last:zone');
+      if(last && JSON.parse(last)?.style?.fill?.toLowerCase()==='#ffeb3b'){
+        storage.setItem('legacy-guest-zone',last);
+        storage.removeItem('drawing-last:zone');
+      }
+    }catch{ /* Keep unreadable settings intact. */ }
+    storage.setItem('guest-tools-v2','1');
+  }
+  seed(storage);
+  return storage;
+}
+
+function scopedStorage(storage:Preferences,prefix:string):Preferences {
   const scoped:Preferences={
     getItem:key=>storage.getItem(prefix+key),
     setItem:(key,value)=>storage.setItem(prefix+key,value),
     removeItem:key=>storage.removeItem(prefix+key)
   };
-  if(!scoped.getItem('initialized')){
-    const defaults:Record<string,string>={source:'binance',symbol:'BTCUSDT',interval:'4h',
-      'chart-indicators':'[]','drawing-favorites':'[]','watchlist-membership':'{"sections":[],"visible":[]}'};
-    for(const [key,value] of Object.entries(defaults)) if(scoped.getItem(key)===null) scoped.setItem(key,value);
-    scoped.setItem('initialized','1');
-  }
+  seed(scoped);
+  if(!scoped.getItem('initialized')) scoped.setItem('initialized','1');
   return scoped;
+}
+
+function seed(scoped:Preferences){
+    const defaults:Record<string,string>={source:'binance',symbol:'BTCUSDT',interval:'4h',
+      'interval-favorites':'[]','study-favorites':'[]','drawing-snap':'off','show-ma-20':'false','chart-indicators':'[]','drawing-favorites':'[]','watchlist-membership':'{"sections":[],"visible":[]}'};
+    for(const [key,value] of Object.entries(defaults)) if(scoped.getItem(key)===null) scoped.setItem(key,value);
 }
 
 export function loginInstrument(store:Preferences) {

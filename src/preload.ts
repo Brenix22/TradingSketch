@@ -3,6 +3,10 @@ import type { ExportImage } from './chart-image.ts';
 import type { SyncTransport } from './sync-model.ts';
 import type { AppLanguage } from './i18n.ts';
 
+contextBridge.exposeInMainWorld('googleFailed',()=>ipcRenderer.invoke('auth:failed'));
+contextBridge.exposeInMainWorld('desktopGoogle',()=>ipcRenderer.invoke('auth:google'));
+contextBridge.exposeInMainWorld('selectProfile',(uid:string|null)=>ipcRenderer.invoke('auth:select',uid));
+contextBridge.exposeInMainWorld('reloadProfile',()=>ipcRenderer.invoke('auth:reload'));
 contextBridge.exposeInMainWorld('setNativeLanguage',(language:AppLanguage)=>ipcRenderer.invoke('ui:language',language));
 
 const account: SyncTransport & { enabled():Promise<boolean> } = {

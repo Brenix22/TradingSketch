@@ -93,6 +93,7 @@ test('chart appearance bounds numeric settings and rejects invalid preference va
   assert.equal(appearance.marginTop, 0);
   assert.equal(appearance.marginBottom, 40);
   assert.equal(appearance.scaleSize, 24);
-  assert.equal(appearance.gridVertical, false);
+  assert.equal(appearance.gridVertical, true);
+  assert.equal(normalizeAppearance({gridVertical:false}).gridVertical,false);
   assert.equal(appearance.background, '#ffffff');
 });

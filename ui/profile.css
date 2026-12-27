@@ -1,0 +1,64 @@
+/* Shared profile and authentication */
+#web-profile {display:grid;place-items:center;min-width:32px;height:32px}
+#header-menu #web-profile {width:100%;display:flex;gap:12px}
+#header-menu #web-profile:after {content:attr(title)}
+body #web-profile-menu:popover-open {
+  position:fixed;inset:49px auto auto clamp(6px,100vw - 310px,46px);margin:0;width:min(304px,calc(100vw - 12px));max-height:calc(100dvh - 60px);
+  padding:7px;overflow:auto;background:var(--menu-surface,#303030ee);backdrop-filter:var(--menu-blur,blur(16px));
+  border:1px solid #ffffff1c;border-radius:13px;box-shadow:var(--menu-shadow);color:#e2e2e2;font:var(--menu-font)
+}
+#web-profile-menu :is(strong,div,button){display:flex;align-items:center;gap:12px;padding:0 12px;width:100%;height:42px}
+#web-profile-menu strong{font-size:18px;color:white;letter-spacing:-.6px}
+#web-profile-menu strong svg{color:#69e3bf}
+#web-profile-menu div{background:#0003;border-radius:8px}
+#web-profile-menu b {border-radius:50%;background:#76e5c4;color:#14251e;display:grid;place-items:center;min-width:24px;height:24px}
+#web-profile-menu span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#web-profile-menu button{border:0;border-radius:7px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+#web-profile-menu button:is(:hover,:focus-visible){background:var(--menu-hover,#ffffff1a);color:white}
+#web-profile-menu small{margin-left:auto;font-size:13px;color:#b9babc}
+#web-profile-menu hr{border:0;border-top:1px solid #ffffff20;margin:6px 5px}
+#web-profile-menu #login-action{color:#81e7c7}
+#web-profile-menu div ~ #login-action{color:#ff8585}
+html body dialog#ts-login[open] {
+  position:fixed;inset:0;margin:auto;padding:0;width:min(440px,calc(100vw - 24px));height:fit-content;
+  max-height:calc(100dvh - 24px);overflow:auto;border:1px solid #ffffff24;border-radius:22px;
+  background:#191b20;box-shadow:0 22px 80px #0007;color:#f5f6f7;color-scheme:dark;font:15px system-ui,sans-serif
+}
+body dialog#ts-login[open]::backdrop{background:#050a1399;backdrop-filter:blur(5px)}
+#ts-login header{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;cursor:default;font-size:17px;letter-spacing:-.65px}
+#ts-login .sketch{display:block;width:100%;height:auto;aspect-ratio:440/96;background:radial-gradient(ellipse,#26524d55,transparent 70%)}
+#ts-login.editing .sketch,#ts-login [hidden]{display:none!important}
+#ts-login form {margin:0;padding:16px clamp(18px,6vw,36px) 25px}
+#ts-login h1{font-size:26px;letter-spacing:-.8px;margin:0 0 23px;text-align:center}
+#ts-login button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
+#ts-login header button{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;font-size:22px;color:#c7cacf}
+#ts-login header button:hover{background:#ffffff14}
+#ts-login fieldset{margin:0;padding:0;border:0;min-width:0}
+#ts-login label{display:block;margin:14px 0 5px;font-size:14px;color:#d0d4da}
+#ts-login input[type=checkbox]{width:16px;min-height:16px;vertical-align:middle;margin:0;accent-color:#69e3bf}
+#ts-login #login-methods button,#ts-login #login-submit,#ts-login input:not([type=checkbox]){
+  display:block;width:100%;min-height:46px;padding:0 12px;border:1px solid #484d55;border-radius:11px;background:#25282e;color:white;font-size:15px
+}
+#ts-login #login-methods #google-login{background:#fafafa;color:#15161a;font-weight:550}
+#ts-login #google-login b{color:#2866e0;font-size:17px;margin-right:8px}
+#ts-login input:not([type=checkbox]){background:#121419;margin-top:7px;font-size:16px}
+#ts-login .login-or{display:flex;align-items:center;gap:12px;margin:15px 0;color:#a6abb3;font-size:13px}
+#ts-login .login-or:before,#ts-login .login-or:after{content:'';flex:1;height:1px;background:#ffffff20}
+#ts-login #login-submit{background:#74e4c4;color:#12241f;margin-top:21px;font-weight:650}
+#ts-login #login-methods button:hover,#ts-login #login-submit:hover{filter:brightness(.91)}
+#ts-login #recover,#ts-login footer button{color:#79e7c7;padding:0}
+#ts-login p:empty{display:none}
+#ts-login p{color:#ffabab;overflow-wrap:anywhere;margin:14px 0 0}
+#ts-login footer{border-top:1px solid #ffffff18;padding:17px;text-align:center;font-size:14px;color:#bac0c8}
+.tab-strip #web-profile {
+  -webkit-app-region:no-drag;min-width:25px;height:25px;flex:none;padding:0;
+  border:0;border-radius:50%;background:#202020;color:#ddd;font-size:13px;font-weight:600;
+}
+.tab-strip #web-profile svg {width:17px;height:17px}
+.tab-strip #web-profile:is(:hover,:focus-visible) {background:#3a3a3a}
+.tab-strip #web-profile:has(+ :popover-open) {color:#81e7c7}
+body .tab-strip #web-profile-menu:popover-open {
+  -webkit-app-region:no-drag;top:32px;left:5px;max-height:calc(100dvh - 38px)
+}
+
+body #web-profile-menu #login-action.account-logout{display:flex;position:sticky;bottom:0;color:#ff454f;font-size:16px;gap:12px;min-height:44px;background:#414141;cursor:pointer}body #web-profile-menu #login-action.account-logout:hover{background:#562d32}

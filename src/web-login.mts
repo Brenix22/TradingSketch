@@ -1,6 +1,6 @@
 import {initializeApp} from 'firebase/app';
 import {initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,browserPopupRedirectResolver,
-  GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,createUserWithEmailAndPassword,
+  GoogleAuthProvider,signInWithCredential,signInWithPopup,signInWithEmailAndPassword,createUserWithEmailAndPassword,
   sendPasswordResetEmail,signOut,setPersistence,browserSessionPersistence} from 'firebase/auth';
 declare const WEB_AUTH_CONFIG: {apiKey:string;authDomain:string;projectId:string;appId:string} | null;
 const config=WEB_AUTH_CONFIG;
@@ -82,6 +82,13 @@ function showLogin(auth:import("firebase/auth").Auth){
     try { await action(); }
     catch(error){
       const code=(error as {code?:string}).code;
+      const reason=String(error).match(/desktop-google-(busy|timeout|browser|listener)/)?.[1];
+      if(reason){
+        status.textContent=reason==='busy'?t('Finish signing in in the browser tab already open.','Завершите вход в уже открытой вкладке браузера.'):
+          reason==='timeout'?t('Sign-in timed out. Start again.','Время входа истекло. Нажмите Google ещё раз.'):
+          t('Cannot start browser sign-in. Try email.','Не удалось открыть вход через браузер. Попробуйте почту.');
+        return;
+      }
       status.textContent=code==='auth/popup-closed-by-user'?'':code==='auth/invalid-credential'?t('Check your email and password.','Проверьте почту и пароль.'):
         code==='auth/weak-password'?t('Use at least six characters.','Нужно не менее шести символов.'):
         code==='auth/email-already-in-use'?t('Email already registered.','Эта почта уже зарегистрирована.'):
@@ -93,7 +100,15 @@ function showLogin(auth:import("firebase/auth").Auth){
   el('login-switch').onclick=()=>{if(!busy){create=!create;display(false);}};
   el('login-back').onclick=()=>{if(!busy)display(false);};
   el('email-login').onclick=()=>display(true);
-  el('google-login').onclick=()=>run(()=>signInWithPopup(auth,new GoogleAuthProvider(),browserPopupRedirectResolver));
+  el('google-login').onclick=()=>run(async()=>{
+    if(!window.desktopGoogle) return signInWithPopup(auth,new GoogleAuthProvider(),browserPopupRedirectResolver);
+    status.textContent=t('Click Continue with Google in the browser, then choose your account.','В браузере нажмите «Продолжить с Google» и выберите аккаунт.');
+    const token=await window.desktopGoogle();
+    if(!dialog.open || !token){await window.googleFailed();return;}
+    status.textContent=t('Confirming Google sign-in…','Подтверждаем вход через Google…');
+    try {return await signInWithCredential(auth,GoogleAuthProvider.credential(token));}
+    catch(error){await window.googleFailed();throw error;}
+  });
   el('recover').onclick=()=>{if(email.reportValidity())void run(async()=>{
     await sendPasswordResetEmail(auth,email.value.trim());
     status.textContent=t('Check your inbox.','Проверьте почту.');
@@ -108,4 +123,53 @@ function showLogin(auth:import("firebase/auth").Auth){
   };
   display(false);
   dialog.showModal();
+}
+
+export function createProfileMenu(fullscreen?:()=>void){
+  const ru=appLanguage==='ru';
+  const byId=(id:string)=>document.getElementById(id)!;
+  const guest=document.createElement('button');
+  guest.id='web-profile';
+  guest.type='button';
+  guest.title=auth?.currentUser?.email || (ru?'Профиль':'Profile');
+  guest.setAttribute('aria-label',guest.title);
+  const profile=document.createElement('div');
+  profile.id='web-profile-menu';
+  profile.popover='auto';
+  const icon=(path:string)=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+  profile.innerHTML='<strong>'+icon('M2 17 9 5l4 7 3-4 6 10H11l-2-4')+'TradingSketch</strong>';
+  const action=accountAction(()=>profile.hidePopover());
+  action.insertAdjacentHTML('afterbegin',icon(auth?.currentUser?'M10 3H4v18h6M9 12h13m-5-5 5 5-5 5':'M14 3h6v18h-6M2 12h13m-5-5 5 5-5 5'));
+  if(auth?.currentUser){
+    const identity=document.createElement('div');
+    identity.innerHTML='<b></b><span></span>';
+    identity.firstElementChild!.textContent=guest.title[0].toUpperCase();
+    identity.lastElementChild!.textContent=guest.title;
+    identity.title=guest.title;
+    profile.append(identity);
+  } else profile.append(action);
+  function row(target:string,label:string,path:string,hint=''){
+    const item=document.createElement('button');
+    item.type='button';
+    item.innerHTML=icon(path)+label+'<small>'+hint+'</small>';
+    item.onclick=()=>{profile.hidePopover();byId(target).click();};
+    profile.append(item);
+    return item;
+  }
+  profile.append(document.createElement('hr'));
+  row('appearance',ru?'Настройки графика':'Chart settings','M7 3h10l5 9-5 9H7l-5-9z M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0');
+  row('language-button',ru?'Язык':'Language','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20',ru?'Русский ›':'English ›');
+  row('chart-shortcuts-button',ru?'Горячие клавиши':'Keyboard shortcuts','M2 5h20v14H2zM6 9h1m3 0h1m3 0h1m3 0h.1M6 12h1m3 0h1m3 0h1m3 0h.1M8 16h8','?');
+  if(fullscreen && document.fullscreenEnabled){
+    const full=row('web-fullscreen',ru?'Полноэкранный режим':'Full screen','M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6');
+    full.onclick=()=>{profile.hidePopover();fullscreen();};
+  }
+  if(auth?.currentUser){
+    action.classList.add('account-logout');
+    profile.append(document.createElement('hr'),action);
+  }
+  guest.popoverTargetElement=profile;
+  if(auth?.currentUser) guest.textContent=guest.title[0].toUpperCase();
+  else guest.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0Z"/></svg>';
+  return {guest,profile};
 }

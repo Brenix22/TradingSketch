@@ -21,3 +21,7 @@ Keep **TradingSketch.exe** together with the other files in its packaged folder.
 Run the build before the smoke test. Packaging replaces the output for the same version. Keep any archive you intend to distribute outside that output directory.
 
 [Release checklist](releasing.md)
+
+## Optional authentication
+
+Local builds default to guest mode. Set the four public Firebase client variables listed in the README before building to enable authentication. These values are visible in the client. Never use service account credentials. For a self-hosted Google login, replace the TradingSketch origin in src/desktop-google.ts and src/desktop-login.mts with your own HTTPS origin, authorize it in Firebase, and deploy the matching web build including desktop-login.html. The Windows package includes only runtime files and license notices.

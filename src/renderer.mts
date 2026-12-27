@@ -230,9 +230,9 @@ const chart = init('chart', {
           borderColor: 'transparent', borderStyle: 'solid', borderDashedValue: [] }]
       } },
       bar: {
-        upColor: '#66bb6a', downColor: '#000000', noChangeColor: '#899e94',
-        upBorderColor: '#66bb6a', downBorderColor: '#000000',
-        upWickColor: '#66bb6a', downWickColor: '#000000'
+        upColor: '#089981', downColor: '#f23645', noChangeColor: '#899e94',
+        upBorderColor: '#089981', downBorderColor: '#f23645',
+        upWickColor: '#089981', downWickColor: '#f23645'
       },
       tooltip: { showRule: 'none' }
     },

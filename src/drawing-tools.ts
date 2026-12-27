@@ -322,7 +322,7 @@ function channelOffset(first: Point, second: Point, third: Point) {
     ({ x: point.x - dy * distance * proportion, y: point.y + dx * distance * proportion });
 }
 
-function fibFigures(kind: DrawingKind, points: readonly Point[], width: number, style?: DrawingStyle): Figure[] {
+function fibFigures(kind: DrawingKind, points: readonly Point[], width: number, style?: DrawingStyle, anchors?:readonly Anchor[]): Figure[] {
   const [a, b, c] = points;
   if (!b) return [];
   const fib = style?.fib ?? initialFib(kind, true);
@@ -339,6 +339,9 @@ function fibFigures(kind: DrawingKind, points: readonly Point[], width: number, 
     const top = extended(offset(a, 1), offset(b, 1), extent, width);
     figures.push({ ...polygon(...base, top[1], top[0]), styles: { style: 'fill' } });
   }
+  const colored=fib.levels.filter(l=>l.enabled && l.color).length>1;
+  let prior:Point[]|undefined;
+  const bands:Figure[]=[];
   for (const level of fib.levels) {
     if (!level.enabled) continue;
     const ratio = fib.reverse !== (kind === 'fibRetracement') ? 1 - level.ratio : level.ratio;
@@ -347,19 +350,28 @@ function fibFigures(kind: DrawingKind, points: readonly Point[], width: number, 
     const endX = kind === 'fibExtension' ? c.x + Math.max(2, Math.abs(b.x - a.x)) : b.x === a.x ? b.x + 2 : b.x;
     const [start, end] = extended(offset ? offset(a, ratio) : { x: origin.x, y },
       offset ? offset(b, ratio) : { x: endX, y }, extent, width);
+    if(!offset && level.color && prior && colored){
+      bands.push({...polygon(...prior,end,start),styles:{style:'fill',color:level.color.slice(0,7)+'30'},ignoreEvent:true});
+    }
+    prior=[start,end];
     figures.push({ ...line(start, end), styles: level.color ? { color: level.color } : undefined });
     if (style?.labels !== false) {
       const left = start.x < end.x ? start : end;
       const right = start.x < end.x ? end : start;
       const x = Math.max(0, left.x) + 3;
       const labelY = left.y + (right.y - left.y) * (x - left.x) / (right.x - left.x || 1);
-      figures.push(caption(fib.percent ? `${priceText.format(level.ratio * 100)}%` : priceText.format(level.ratio), x, labelY - 2));
+      const base=anchors?.[kind==='fibExtension'?2:0];
+      const price=base && anchors?.[1] && !offset ? base.value+(anchors[1].value-anchors[0].value)*ratio : undefined;
+      const name=fib.percent ? priceText.format(level.ratio*100)+'%' : priceText.format(level.ratio);
+      const tag=caption(name+(price!==undefined && colored?' ('+priceText.format(Number(price.toPrecision(6)))+')':''),x,labelY-2);
+      if(level.color)tag.styles={...(tag.styles as object),color:level.color};
+      figures.push(tag);
     }
   }
-  return figures;
+  return [...bands,...figures];
 }
 
-function geometry(kind: Exclude<DrawingKind, PositionKind | AddedDrawing>, coordinates: readonly Point[], bounds: Bounds, style?: DrawingStyle): Figure[] {
+function geometry(kind: Exclude<DrawingKind, PositionKind | AddedDrawing>, coordinates: readonly Point[], bounds: Bounds, style?: DrawingStyle, anchors?:readonly Anchor[]): Figure[] {
   const [first, second, third] = coordinates;
   if (!first) return [];
   switch (kind) {
@@ -388,9 +400,11 @@ function geometry(kind: Exclude<DrawingKind, PositionKind | AddedDrawing>, coord
       const offset = channelOffset(first, second, third);
       const base = extended(first, second, style?.extent, bounds.width);
       const top = extended(offset(first, 1), offset(second, 1), style?.extent, bounds.width);
-      return [polygon(...base, top[1], top[0])];
+      const mid=extended(offset(first,.5),offset(second,.5),style?.extent,bounds.width);
+      return [{...polygon(...base,top[1],top[0]),styles:{style:'fill'}},line(...base),line(...top),
+        {...line(...mid),styles:{style:'dashed',dashedValue:[4,4]}}];
     }
-    case 'fibChannel': case 'fibRetracement': case 'fibExtension': return fibFigures(kind, coordinates, bounds.width, style);
+    case 'fibChannel': case 'fibRetracement': case 'fibExtension': return fibFigures(kind, coordinates, bounds.width, style, anchors);
     case 'arrow': return [line(first, second), arrowhead(first, second)];
   }
 }
@@ -402,7 +416,7 @@ export function drawingFigures(kind: DrawingKind, coordinates: readonly Point[],
   const first = coordinates[0];
   if (kind === 'note') return first && text && !editing ? noteFigures(first,text,style ?? noteStyle,selected) : [];
   if (kind === 'chartTable' && first) return tableFigures(first,text,style);
-  const figures = isAddedDrawing(kind) ? extraDrawingFigures(kind, coordinates, bounds, style, anchors, series) : geometry(kind, coordinates, bounds, style);
+  const figures = isAddedDrawing(kind) ? extraDrawingFigures(kind, coordinates, bounds, style, anchors, series) : geometry(kind, coordinates, bounds, style, anchors);
   if (kind === 'level' && first && text) {
     text.split(/\r?\n/).forEach((row,i) => figures.push({ type:'text', attrs:{text:row,x:first.x+4,y:first.y+4+i*((style?.fontSize ?? 12)+2),baseline:'top'}, styles:{backgroundColor:'transparent'},ignoreEvent:true }));
   } else if (text && first) {

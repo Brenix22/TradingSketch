@@ -42,8 +42,8 @@ export function mountWatchlist(groups: Map<HTMLDetailsElement, HTMLButtonElement
     symbols: rows.map(row => row.dataset.instrument).filter(isWatchInstrument)
   }));
   let raw: unknown;
-  try { raw = JSON.parse(preferences.getItem(key) ?? 'null'); } catch { /* Use the default symbols. */ }
-  let saved = readList(defaults, raw);
+  try { raw = JSON.parse(preferences.getItem(key) ?? 'null'); } catch { /* Start with an empty list. */ }
+  let saved = readList(raw ? defaults : [], raw);
   let draft = structuredClone(saved);
 
   function applyPreferences(): void {
@@ -236,7 +236,7 @@ export function mountWatchlist(groups: Map<HTMLDetailsElement, HTMLButtonElement
     editor.querySelector('input')?.focus();
   });
   dialog.querySelector('#watchlist-reset')!.addEventListener('click', () => {
-    draft = readList(defaults, null);
+    draft = readList([], null);
     showDisplay(defaultDisplay);
     render();
   });

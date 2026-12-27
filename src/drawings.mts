@@ -146,7 +146,7 @@ function markerPixelsForSingleCandle(chart: Chart, overlay: OverlayEvent<Overlay
 for (const kind of TOOLS) {
   registerOverlay<OverlayData>({
     name: overlayName(kind),
-    totalStep: isFreehand(kind) ? 2 : isPositionKind(kind) ? 3 : DRAWING_ANCHORS[kind] + 1,
+    totalStep: isFreehand(kind) ? 2 : isPositionKind(kind) ? 2 : DRAWING_ANCHORS[kind] + 1,
     drawingMode: isFreehand(kind) ? 'continuous' : 'step',
     needDefaultPointFigure: kind !== 'zone' && kind !== 'note' && !isFreehand(kind),
     needDefaultXAxisFigure: false,
@@ -243,7 +243,7 @@ for (const kind of TOOLS) {
         ? [{ type: 'line', attrs: { coordinates: [coordinates[0], { x: coordinates[1].x, y: coordinates[0].y }] } }]
         : filterOverlappingLabels(chart, overlay.id,
           drawingFigures(kind, coordinates, bounding, data?.style.labels === false ? '' : data?.text,
-            position, data?.style, data?.editing, data?.selected, added ? readAnchors(chart,overlay.points) : undefined,
+            position, data?.style, data?.editing, data?.selected, added || kind==='fibRetracement' || kind==='fibExtension' ? readAnchors(chart,overlay.points) : undefined,
             added && drawingUsesSeries(kind) ? drawingSeries(chart) : undefined), isPositionKind(kind), data?.style);
       const zoneDraft = kind === 'zone' && overlay.currentStep > 0;
       if (kind !== 'note' && (data?.selected || data?.hovered || zoneDraft) && !overlay.lock) {
@@ -543,14 +543,9 @@ export class ChartDrawings {
     if (draft?.id !== id || touch?.id !== id || !isPositionKind(draft.kind)) return false;
     const anchor = this.touchAnchor(pageX,pageY);
     if (!anchor || !Number.isFinite(anchor.value) || anchor.value <= 0) return false;
-    if (!touch.entry) {
-      touch.entry = anchor;
-      this.showTouchEntry(id, anchor);
-      return true;
-    }
     this.endPositionTouch();
     this.chart.removeOverlay({ id });
-    void this.saveAnchors(draft, [touch.entry, anchor], true, true).catch(error => this.report((error as Error).message));
+    void this.saveAnchors(draft, [anchor], true, true).catch(error => this.report((error as Error).message));
     return false;
   }
 
@@ -607,19 +602,23 @@ export class ChartDrawings {
     const spec = positionSpec(this.instrument!);
     const [entry, boundary] = points;
     const bars = this.chart.getDataList();
-    const first = Math.min(entry.timestamp, boundary.timestamp);
+    const first = entry.timestamp;
     const span = Math.abs((bars.at(-1)?.timestamp ?? 0) - (bars.at(-2)?.timestamp ?? 0)) || 300_000;
-    const last = Math.max(entry.timestamp, boundary.timestamp, first + span);
+    const width=this.chart.getSize(paneId,'main')?.width || 1400;
+    const steps=Math.max(1,Math.round(Math.min(215,width*.35)/this.chart.getBarSpace().bar));
+    const last = boundary ? Math.max(boundary.timestamp,first+span) : first+steps*span;
     const pixel = this.chart.convertToPixel([entry], { paneId });
     const y = Array.isArray(pixel) ? pixel[0]?.y : undefined;
-    const shifted = y === undefined ? undefined : this.chart.convertFromPixel([{ y: y + 45 }], { paneId });
+    const shifted = y === undefined ? undefined : this.chart.convertFromPixel([{ y: y + Math.min(92,(this.chart.getSize(paneId,'main')?.height || 600)*.18) }], { paneId });
     const beyond = Array.isArray(shifted) ? shifted[0]?.value : undefined;
-    const distance = Math.max(spec.tickSize * 2, Math.min(entry.value / 4, Math.abs(entry.value - (beyond ?? entry.value * .99))));
+    const rawDistance = Math.max(spec.tickSize * 2, Math.min(entry.value / 4, Math.abs(entry.value - (beyond ?? entry.value * .99))));
+    const distance=Math.round(rawDistance/spec.tickSize)*spec.tickSize;
+    const price=Math.round(entry.value/spec.tickSize)*spec.tickSize;
     const direction = kind === 'longPosition' ? 1 : -1;
     return normalizePositionAnchors(kind, [
       { timestamp: first, value: entry.value },
-      { timestamp: first, value: entry.value - direction * distance },
-      { timestamp: first, value: entry.value + direction * distance * 2 },
+      { timestamp: first, value: price - direction * distance },
+      { timestamp: first, value: price + direction * distance },
       { timestamp: last, value: entry.value }
     ], spec);
   }
@@ -1309,7 +1308,7 @@ export class ChartDrawings {
     });
     if (isPositionKind(drawing.kind)) {
       try {
-        anchors = fresh && anchors.length === 2 ? this.positionPlacement(drawing.kind, anchors)
+        anchors = fresh && (anchors.length === 1 || anchors.length === 2) ? this.positionPlacement(drawing.kind, anchors)
           : normalizePositionAnchors(drawing.kind, anchors, positionSpec(instrument));
       } catch (error) {
         if (fresh) this.chart.removeOverlay({ id: drawing.id });

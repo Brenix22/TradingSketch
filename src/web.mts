@@ -5,7 +5,7 @@ import {browserAlerts} from './web-alerts.mts';
 
 import {auth} from './web-login.mts';
 import {onAuthStateChanged} from 'firebase/auth';
-import {profileStorage,loginInstrument} from './web-profile.ts';
+import {guestStorage,profileStorage,loginInstrument} from './web-profile.ts';
 import {usePreferences} from './preferences.ts';
 
 let mounted:string|undefined;
@@ -20,14 +20,14 @@ function mount(user:import("firebase/auth").User|null){
     return;
   }
   mounted=uid;
-  const storage=uid?profileStorage(localStorage,uid):undefined;
+  const storage=uid?profileStorage(localStorage,uid):guestStorage(localStorage);
   usePreferences(storage);
   const worker=new URL('./browser-worker.js',import.meta.url);
   if(uid) worker.searchParams.set('profile',uid);
   const {platform,dispose}=createBrowserPlatform(worker,browserAlerts(uid));
   window.addEventListener('pagehide',event=>{ if(!event.persisted) dispose(); });
   window.addEventListener('pageshow',event=>{if(event.persisted) location.reload();});
-  const login=storage && (sessionStorage.getItem('ts-login') || !storage.getItem('workspace-chart-tabs'));
+  const login=!!uid && (sessionStorage.getItem('ts-login') || !storage.getItem('workspace-chart-tabs'));
   sessionStorage.removeItem('ts-login');
   startChart({...platform,preferences:storage},mountWebHeader,login?loginInstrument(storage):undefined);
 }

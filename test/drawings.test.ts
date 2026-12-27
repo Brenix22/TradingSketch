@@ -172,7 +172,7 @@ test('retains drawing attributes and old drawings through the same storage forma
 });
 
 test('extended zone keeps resize anchors and text centered between its original anchors', () => {
-  const figures = drawingFigures('zone',[second,first],bounds,'OB',undefined,{...zoneStyle,extent:'both'});
+  const figures = drawingFigures('zone',[second,first],bounds,'OB',undefined,{...zoneStyle,zone:{...zoneSettings,middle:true},extent:'both'});
   assert.deepEqual(figures[0].attrs,{x:0,y:39,width:300,height:38});
   assert.deepEqual(figures.map(f=>f.type),['rect','line','line','text']);
   assert.deepEqual(figures[3].attrs,{text:'OB',x:92.5,y:58,align:'center',baseline:'middle'});
@@ -186,7 +186,7 @@ test('zone text moves with its anchors when the viewport clips one edge', () => 
 });
 
 test('zone text disappears when the font no longer fits and the middle line closes the gap', () => {
-  const style = {...zoneStyle,fontSize:28};
+  const style = {...zoneStyle,zone:{...zoneSettings,middle:true},fontSize:28};
   const normal = drawingFigures('zone',[{x:10,y:35},{x:260,y:69}],bounds,'FVG 1D',undefined,style);
   assert.deepEqual(normal.map(figure => figure.type),['rect','line','line','text']);
   const short = drawingFigures('zone',[{x:10,y:35},{x:260,y:58}],bounds,'FVG 1D',undefined,style);

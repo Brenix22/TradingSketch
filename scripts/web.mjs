@@ -16,7 +16,7 @@ const hosts = [
   'wss://ws.okx.com','wss://ws-fapi.binance.com','wss://ws-api.binance.com'
 ];
 let page = html.replace(entry,'<link rel="stylesheet" href="web.css"><link rel="icon" href="icon.png"><script type="module" src="web.js"></script>')
-  .replace("script-src 'self';", "script-src 'self' https://apis.google.com; frame-src __AUTH_FRAME__; worker-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://apis.google.com https://www.googleapis.com "+hosts.join(' ')+";")
+  .replace("script-src 'self'; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com;", "script-src 'self' https://apis.google.com; frame-src __AUTH_FRAME__; worker-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://apis.google.com https://www.googleapis.com "+hosts.join(' ')+";")
   .replace('<html lang="ru">','<html lang="en" data-web>')
   .replaceAll('Market Lens','TradingSketch');
 const files = new Set(['index.html','web.js','browser-worker.js','icon.png']);
@@ -32,6 +32,12 @@ for(const file of files) {
 const {FIREBASE_API_KEY:apiKey,FIREBASE_AUTH_DOMAIN:authDomain,FIREBASE_PROJECT_ID:projectId,FIREBASE_APP_ID:appId}=process.env;
 if(authDomain && !/^[a-z0-9-]+\.firebaseapp\.com$/.test(authDomain)) throw Error('Invalid Firebase domain');
 const config=apiKey && authDomain && projectId && appId ? {apiKey,authDomain,projectId,appId} : null;
+if(config){
+  await build({define:{WEB_AUTH_CONFIG:JSON.stringify(config)},entryPoints:['src/desktop-login.mts'],platform:'browser',format:'esm',target:'es2022',bundle:true,minify:true,outdir:out,legalComments:'inline'});
+  await writeFile(out+'/desktop-login.html',(await readFile('ui/desktop-login.html','utf8')).replace('__AUTH_FRAME_HOST__',authDomain));
+  await copyFile('ui/desktop-login.css',out+'/desktop-login.css');
+  for(const ext of ['html','css','js'])files.add('desktop-login.'+ext);
+}
 const compiled=await build({define:{WEB_AUTH_CONFIG:JSON.stringify(config)},entryPoints:['src/web.mts','src/browser-worker.mts'],platform:'browser',format:'esm',target:'es2022',bundle:true,minify:true,outdir:out,legalComments:'inline',write:false});
 for(const file of compiled.outputFiles) await writeFile(file.path,file.text.replaceAll('Market Lens','TradingSketch'));
 page=page.replace('__AUTH_FRAME__', config?'https://'+authDomain:"'none'");

@@ -3,6 +3,9 @@ import { checkImage, type ImageAction } from './chart-image.ts';
 import { saveChart } from './save-chart.ts';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { existsSync, mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { desktopGoogle } from './desktop-google.ts';
 import { Worker } from 'node:worker_threads';
 import type { Drawing, DrawingBatch, Instrument, LiveCandleEvent, PageRequest, Series, Source, SpotSource, SymbolName } from './model.ts';
 import type { WorkerRequest } from './worker.ts';
@@ -29,6 +32,7 @@ app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required');
 const indexUrl = 'analogue://workspace/index.html';
 const assets = new Map([
   ['/index.html', '../ui/index.html'],
+  ['/profile.css', '../ui/profile.css'],
   ['/style.css', '../ui/style.css'],
   ['/appearance.css', '../ui/appearance.css'],
   ['/drawing.css', '../ui/drawing.css'],
@@ -67,8 +71,9 @@ function request(message: WorkerRequest): Promise<unknown> {
   });
 }
 
-function startWorker() {
-  worker = new Worker(join(__dirname, 'worker.js'), { workerData: join(app.getPath('userData'), 'market.sqlite') });
+function startWorker(directory:string) {
+  worker = new Worker(join(__dirname, 'worker.js'), { workerData: join(directory, 'market.sqlite') });
+  const current=worker;
   worker.on('message', (message: { live: LiveCandleEvent } | { id: number; result: unknown; error?: string }) => {
     if ('live' in message) {
       const owner = Array.from(liveOwners.values()).find(item => item.workerId === message.live.id);
@@ -85,6 +90,7 @@ function startWorker() {
     else item.resolve(result);
   });
   const fail = (error: Error) => {
+    if(worker!==current)return;
     worker = undefined;
     for (const active of liveOwners.values()) {
       if (active.sender.isDestroyed()) continue;
@@ -138,9 +144,48 @@ function startWindow() {
     useUiLanguage(language);
     alertService?.refreshTrayLabels();
   });
-  try {
-    const service=alertService=startAlerts(window);
-    handle('alerts:run',async(_event,c)=>{
+  let profile:string|null|undefined;
+  let selected=false;
+  let confirmLogin:((ok:boolean)=>void)|undefined;
+  handle('auth:google',()=>new Promise<string>((resolve,reject)=>{
+    if(confirmLogin)return reject(Error('desktop-google-busy'));
+    void desktopGoogle(undefined,300000,token=>new Promise<boolean>(done=>{
+      confirmLogin=done;
+      if(window.isMinimized())window.restore();
+      window.show();
+      window.focus();
+      resolve(token);
+    })).then(()=>{confirmLogin=undefined;},error=>{
+      if(!String(error).includes('desktop-google-busy'))confirmLogin=undefined;
+      reject(error);
+    });
+  }));
+  handle('auth:failed',()=>confirmLogin?.(false));
+  handle('auth:select',async(_event,uid:unknown)=>{
+    if(selected || (uid!==null && (typeof uid!=='string'|| !uid || uid.length>128))) throw Error('Invalid profile');
+    selected=true;
+    const root=app.getPath('userData');
+    const separate=uid===null && existsSync(join(root,'separate-guest.flag'));
+    if(profile===uid && worker){confirmLogin?.(!!uid);return separate;}
+    const directory=uid===null?(separate?join(root,'guest'):root):join(root,'accounts',createHash('sha256').update(uid).digest('hex'));
+    mkdirSync(directory,{recursive:true});
+    if(worker){
+      const old=worker;
+      await request({op:'drawing-instruments'}).catch(()=>{});
+      await old.terminate();
+    }
+    alertService?.dispose();
+    alertService=undefined;
+    profile=uid;
+    startWorker(directory);
+    confirmLogin?.(!!uid);
+    try {alertService=startAlerts(window,directory);}
+    catch {console.error('Alert service unavailable');}
+    return separate;
+  });
+  handle('alerts:run',async(_event,c)=>{
+      const service=alertService;
+      if(!service)throw Error('Alert service unavailable');
       if(c.op==='save'&&c.input?.target){
         const target=c.input.target;
         const rows=await request({op:'drawings',instrument:c.input.instrument}) as Drawing[];
@@ -150,19 +195,33 @@ function startWindow() {
       }
       return service.run(c);
     });
-  } catch (error) {
-    console.error('Alert service unavailable',error);
-    handle('alerts:run',()=>{throw Error('Не удалось открыть хранилище оповещений.');});
-  }
+
   let watchesClose = false;
   let closeRequested = false;
   let closeApproved = false;
+  let switching=false;
+  let finishSwitch:((saved:boolean)=>void)|undefined;
+  handle('auth:reload',()=>{
+    if(closeRequested || switching)throw Error('Save already pending');
+    if(!watchesClose){contents.reload();return;}
+    switching=closeRequested=true;
+    return new Promise<void>((resolve,reject)=>{
+      finishSwitch=saved=>saved?resolve():reject(Error('Drawing save failed'));
+      contents.send('drawing-close:request');
+    });
+  });
   handle('drawing-close:watch', event => {
     if (event.sender === contents) watchesClose = true;
   });
   handle('drawing-close:respond', (event, allowClose: unknown) => {
     if (event.sender !== contents || !closeRequested || typeof allowClose !== 'boolean') return;
     closeRequested = false;
+    if(switching){
+      switching=false;
+      if(allowClose)contents.reload();
+      finishSwitch?.(allowClose);finishSwitch=undefined;
+      return;
+    }
     if (allowClose) {
       closeApproved = true;
       setImmediate(() => { if (!window.isDestroyed()) window.close(); });
@@ -179,7 +238,7 @@ function startWindow() {
   const disconnect = () => { void stopLive(contents)?.catch(() => undefined); };
   contents.on('did-start-navigation', ({ isMainFrame, isSameDocument }) => {
     if (isMainFrame && !isSameDocument) {
-      watchesClose = closeRequested = false;
+      selected=switching=watchesClose=closeRequested=false;
       disconnect();
     }
   });
@@ -205,7 +264,7 @@ else {
     });
     session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
-    startWorker();
+
     handle('chart:image', async (_event, action: ImageAction, symbol: string, png: Uint8Array) => {
       checkImage(action, symbol, png);
       if (action === 'copy') {

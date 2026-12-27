@@ -4,11 +4,11 @@
 
 **One symbol, two markets, separate drawings.** Line up Bitcoin spot and perpetual candles, mark a level on either chart and return to your saved workspace. Start with simulated data or follow public exchange feeds.
 
-[![Download TradingSketch for Windows x64](https://img.shields.io/badge/Download_Windows_x64-v0.4.0-116856?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.0/Market-Lens-0.4.0-Windows-x64.zip)
+[![Download TradingSketch for Windows x64](https://img.shields.io/badge/Download_Windows_x64-v0.4.2-116856?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.2/TradingSketch-0.4.2-Windows-x64.zip)
 
 [Latest release](https://github.com/Brenix22/TradingSketch/releases/latest) · [Quick start](#quick-start) · [Chart guide](docs/charts.md) · [What's new](CHANGELOG.md) · [Security](SECURITY.md)
 
-Download the **Windows x64 ZIP**, extract the **entire folder** and open **Market Lens.exe** (the original executable name in v0.4.0). Keep the executable alongside its files. The source archives on GitHub are for developers.
+Download the **Windows x64 ZIP**, extract the **entire folder** and open **TradingSketch.exe**. Keep the executable alongside its files. The source archives on GitHub are for developers.
 
 ![BTCUSDT demo showing a breakout above a marked resistance zone, volume and RSI](docs/media/price-action.png)
 
@@ -21,17 +21,17 @@ Download the **Windows x64 ZIP**, extract the **entire folder** and open **Marke
 New profiles start in **English**. Click **EN** in the title bar and select **Russian** to change languages. Your choice is saved locally.
 
 <details>
-<summary>Check the v0.4.0 download in PowerShell</summary>
+<summary>Check the v0.4.2 download in PowerShell</summary>
 
 Open PowerShell in the folder containing the ZIP and run
 
 ```powershell
-(Get-FileHash '.\Market-Lens-0.4.0-Windows-x64.zip' -Algorithm SHA256).Hash
+(Get-FileHash '.\TradingSketch-0.4.2-Windows-x64.zip' -Algorithm SHA256).Hash
 ```
 
-Expected SHA-256 from the [release](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.0)
+Expected SHA-256 from the [release](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.2)
 
-`484ee12e643d06c5bc0303a0633d84478f06f18936de030fae1d54e0966be6cb`
+`f5d2ddffa4f4d6732da5e13e0658c6cef116114ec695e1376066ce5fbbce309f`
 
 Ignore letter case. If the values differ, stop and download the matching version again.
 
@@ -190,7 +190,7 @@ With Node.js 24 installed, run `npm ci` and `npm run start:web`, then open http:
 
 Local builds run as a guest by default. To enable sign-in, register your own Firebase web app, enable Google and email/password authentication, authorize your hostname and set these build environment variables: `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN` (your project.firebaseapp.com hostname), `FIREBASE_PROJECT_ID` and `FIREBASE_APP_ID`. These client values are visible in the resulting browser bundle. Never supply admin keys or private credentials.
 
-The hosted site supports Google and email sign-in. Account data, watchlists and drawings remain local to each browser profile and origin. Alerts require an open tab. Cross-device workspace sync is not part of this release.
+The Windows download and hosted website support Google and email sign-in. Watchlists and drawings stay local to each desktop profile or browser. Signing in does not migrate guest drawings. Browser alerts require an open tab. Cross-device workspace sync is not part of this release.
 
 ## License
 

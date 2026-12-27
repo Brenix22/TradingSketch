@@ -1,6 +1,6 @@
 import { preferences } from './preferences.ts';
-import { DEFAULT_DRAWING_STYLE, type Drawing, type DrawingKind, type DrawingStyle } from './model.ts';
-import { initialExtent, initialFib, isFib, markerStyle, noteSettings, noteStyle, supportsExtent, validDrawingSettings, zoneStyle, zoneSettings } from './drawing-settings.ts';
+import { isFreehand, DEFAULT_DRAWING_STYLE, type Drawing, type DrawingKind, type DrawingStyle } from './model.ts';
+import { initialExtent, initialFib, isFib, freehandStyle, noteSettings, noteStyle, supportsExtent, validDrawingSettings, zoneStyle, zoneSettings } from './drawing-settings.ts';
 import { DEFAULT_POSITION_SETTINGS, DEFAULT_POSITION_STYLE, isPositionKind } from './position.ts';
 
 export type Preset = Pick<Drawing, 'style' | 'position'> & { text?: string };
@@ -8,11 +8,23 @@ type Template = { name: string; kind: DrawingKind; values: Preset };
 const libraryKey = 'drawing-templates-v1';
 const defaultKey = (kind: DrawingKind) => 'drawing-default:' + kind;
 
+function newFib(kind:DrawingKind){
+  const fib=initialFib(kind);
+  if(kind!=='fibRetracement' && kind!=='fibExtension')return {...fib,guideColor:'#2962ff'};
+  const colors:Record<number,string>={0:'#787b86',0.236:'#f23645',0.382:'#ff9800',0.5:'#4caf50',0.618:'#089981',0.786:'#00bcd4',1:'#787b86',1.618:'#2962ff',2.618:'#f23645',3.618:'#9c27b0',4.236:'#e91e63'};
+  return {...fib,guide:true,guideColor:'#787b86',levels:fib.levels.map(l=>({...l,enabled:!!colors[l.ratio],color:colors[l.ratio]}))};
+}
+
 export function drawingDefaults(kind: DrawingKind): Preset {
-  const base = isPositionKind(kind) ? { style: { ...DEFAULT_POSITION_STYLE }, position: { ...DEFAULT_POSITION_SETTINGS } }
-    : isFib(kind) ? { style: { ...DEFAULT_DRAWING_STYLE, fib: initialFib(kind) } }
+  // Only new objects get these colors. Existing drawings retain their serialized styles.
+  const standard = { ...DEFAULT_DRAWING_STYLE, stroke:'#2962ff', fill:'#2962ff', textColor:'#131722' };
+  if(kind==='arrowMarker')standard.fillOpacity=100;
+  if(kind==='parallelChannel')standard.fillOpacity=20;
+  if(kind==='headShoulders')Object.assign(standard,{stroke:'#089981',fill:'#089981',fillOpacity:15});
+  const base = isPositionKind(kind) ? { style: { ...DEFAULT_POSITION_STYLE, riskColor:'#f23645', rewardColor:'#089981' }, position: { ...DEFAULT_POSITION_SETTINGS } }
+    : isFib(kind) ? { style: { ...standard, fib: newFib(kind) } }
     : kind === 'zone' ? { style: zoneStyle } : kind === 'note' ? { style: noteStyle }
-    : kind === 'marker' ? { style: markerStyle } : {};
+    : isFreehand(kind) ? { style: freehandStyle(kind) } : { style: standard };
   try {
     const saved = JSON.parse(preferences.getItem(defaultKey(kind)) ?? 'null') as Preset | null;
     if (saved?.style && validDrawingSettings(saved.style)) return { ...base, ...saved, style: { ...DEFAULT_DRAWING_STYLE, ...base.style, ...saved.style } };

@@ -4,7 +4,7 @@ import { ChartDrawings, drawingSeries } from './drawings.mts';
 import { mountDrawingSaves } from './drawing-save.mts';
 import { mountRuler } from './chart-ruler.mts';
 import { pricePane, pricePlotOffset, type DrawingSnap } from './drawing-magnet.mts';
-import { DRAWING_TOOLS, FAVORITE_TOOLS, drawingFigures, intersectsDrawing } from './drawing-tools.ts';
+import { DRAWING_TOOLS, drawingFigures, intersectsDrawing } from './drawing-tools.ts';
 import { addedDrawings, drawingGroups, isAddedDrawing, type DrawingGroup } from './drawing-catalog.ts';
 import { readGroupTools, toolGroup, toolSection } from './drawing-groups.ts';
 import { isAttachmentDrawing } from './drawing-attachment.ts';
@@ -39,10 +39,7 @@ function initialFavorites(): Set<DrawingKind> {
     const saved: unknown = JSON.parse(preferences.getItem('drawing-favorites') ?? 'null');
     if (Array.isArray(saved)) return new Set(saved.filter(value => tools.has(value)));
   } catch { /* Recover preferences by using the default tools. */ }
-  if (document.documentElement.hasAttribute('data-web') && matchMedia('(min-width:600px) and (min-height:521px), (min-width:1001px)').matches) {
-    return new Set<DrawingKind>(['longPosition','shortPosition','horizontalRay','level','parallelChannel','zone','verticalLine','fibChannel','path','trend','marker','note']);
-  }
-  return new Set(['longPosition', 'shortPosition', 'horizontalRay', 'level', 'parallelChannel', 'zone', ...FAVORITE_TOOLS]);
+  return new Set<DrawingKind>();
 }
 
 export function mountDrawingWorkspace(
@@ -172,7 +169,7 @@ export function mountDrawingWorkspace(
       placeExact.title = placeExact.textContent;
       placement.textContent = isFreehand(tool) ? uiText('Рисуйте, удерживая левую кнопку мыши. Правая кнопка или Esc завершает работу.')
         : tool === 'note' ? uiText('Нажмите на график и введите текст.') : position
-        ? uiText('Укажите вход и конец позиции на графике. Для точных уровней нажмите Enter на графике.')
+        ? (document.documentElement.lang==='ru'?'Нажмите на график, чтобы поставить позицию.':'Click the chart to place the position.')
         : uiText('Укажите точки на графике или нажмите Enter для ввода координат.');
     }
   }
@@ -575,9 +572,8 @@ export function mountDrawingWorkspace(
   const isTap = (press: PositionPress, point: { clientX: number; clientY: number }) =>
     Math.abs(point.clientX - press.x) + Math.abs(point.clientY - press.y) < 5;
   function placePosition(press: PositionPress, point: { pageX: number; pageY: number }): void {
-    if (drawings.placePositionTap(press.id, point.pageX, point.pageY)) {
-      placement.textContent = uiText('Вход отмечен. Укажите конец позиции на графике.');
-    } else drawings.placeStepTap(press.id,point.pageX,point.pageY);
+    drawings.placePositionTap(press.id,point.pageX,point.pageY);
+    drawings.placeStepTap(press.id,point.pageX,point.pageY);
   }
   document.addEventListener('touchstart', event => {
     positionTouch = undefined;

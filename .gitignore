@@ -57,3 +57,7 @@
 !/scripts/cloudflare-worker.mjs
 !/scripts/cloudflare-headers
 /src/firebase-config.ts
+
+!/scripts/desktop.mjs
+!/ui/desktop-login.html
+!/scripts/package-windows.mjs

@@ -6,14 +6,16 @@ import { feedKey, type AlertEvent, type Command, type Snapshot, type Trigger } f
 import { SOURCE_LABELS, type DrawingBatch,type Instrument,type Source } from './model.ts';
 import { appLocale, translate } from './i18n.ts';
 
-export function startAlerts(win:BrowserWindow) {
-  const store=new AlertStore(join(app.getPath('userData'),'alerts.sqlite'));
+export function startAlerts(win:BrowserWindow,directory=app.getPath('userData')) {
+  const store=new AlertStore(join(directory,'alerts.sqlite'));
   const feeds=new Map<string,()=>void>();
   const status=new Map<string,string>();
   const notices=new Set<Notification>();
   const pending:AlertEvent[]=[];
   let listening=false;
-  win.webContents.on('did-start-loading',()=>{listening=false;});
+  let disposed=false;
+  const loading=()=>{listening=false;};
+  win.webContents.on('did-start-loading',loading);
   let shown:number|undefined;
   let tray:Tray|undefined, exiting=false, warning='';
   function send(e:AlertEvent) {
@@ -45,12 +47,14 @@ export function startAlerts(win:BrowserWindow) {
     ]));
   }
   try { updateTray(store.pref('tray')==='true'); } catch { warning='Не удалось создать значок в трее.'; }
-  app.on('before-quit',()=>{exiting=true;});
-  win.on('close',e=>{
+  const beforeQuit=()=>{exiting=true;};
+  app.on('before-quit',beforeQuit);
+  const onClose=(e:{preventDefault():void})=>{
     if (!tray || exiting || win.webContents.isCrashed()) return;
     e.preventDefault();
     win.hide();
-  });
+  };
+  win.prependListener('close',onClose);
   const failure=()=>{
     warning='Windows не показала уведомление. Проверьте параметры уведомлений и режим «Не беспокоить».';
     sync();
@@ -80,7 +84,7 @@ export function startAlerts(win:BrowserWindow) {
     for (const [k,stop] of feeds) if (!wanted.has(k)) {stop();feeds.delete(k);status.delete(k);}
     for (const k of wanted) if (!feeds.has(k)) {
       status.set(k,'Подключение…');
-      feeds.set(k,monitor(k,t=>{
+      feeds.set(k,monitor(k,t=>{if(disposed)return;
         try {
           const changes=store.tick(k,t);
           let triggered=false;
@@ -91,7 +95,7 @@ export function startAlerts(win:BrowserWindow) {
           }
           if (triggered) { reconcile();sync(); }
         } catch { warning='Ошибка записи оповещений. Проверьте свободное место.';sync(); }
-      },s=>{ if (status.get(k)!==s) {status.set(k,s);sync();} }));
+      },s=>{ if(!disposed && status.get(k)!==s) {status.set(k,s);sync();} }));
     }
   }
   store.expire(Date.now());
@@ -100,12 +104,21 @@ export function startAlerts(win:BrowserWindow) {
     try {if (store.expire(Date.now())) {reconcile();sync();}}
     catch { warning='Ошибка сохранения срока действия.';sync(); }
   },1000);
-  win.once('closed',()=>{
+  function dispose(){
+    if(disposed)return;
+    disposed=true;
+    app.off('before-quit',beforeQuit);
+    win.off('close',onClose);
+    win.off('closed',dispose);
+    if(!win.isDestroyed())win.webContents.off('did-start-loading',loading);
+    for(const n of notices){n.removeAllListeners();n.close();}
+    notices.clear();
     clearInterval(clock);
     for (const stop of feeds.values()) stop();
     tray?.destroy();
     store.db.close();
-  });
+  }
+  win.once('closed',dispose);
   const run=(c:Command)=>{
     if (c.op==='list' && !listening) {
       listening=true;
@@ -125,5 +138,5 @@ export function startAlerts(win:BrowserWindow) {
     try{if(store.updateDrawings(market,batch)){reconcile();sync();}}
     catch{warning='Ошибка обновления привязки оповещения к рисунку.';sync();}
   }
-  return {run,updateDrawings,refreshTrayLabels};
+  return {run,updateDrawings,refreshTrayLabels,dispose};
 }

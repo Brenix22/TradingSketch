@@ -14,10 +14,10 @@ const advancedFibLevels: Partial<Record<DrawingKind,number[]>> = {
 };
 export const isFib = (kind: DrawingKind) => classicFib(kind) || Object.hasOwn(advancedFibLevels,kind);
 export const supportsExtent = (kind: DrawingKind) => classicFib(kind) || kind === 'trend' || kind === 'parallelChannel' || kind === 'zone';
-export const zoneSettings: ZoneSettings = { background: true, middle: true, middleColor: '#ffeb3b', middleWidth: 2,
+export const zoneSettings: ZoneSettings = { background: true, middle: false, middleColor: '#787b86', middleWidth: 1,
   middleDash: 'dashed', bold: false, italic: false, align: 'center', placement: 'inside' };
-export const zoneStyle: DrawingStyle = { ...DEFAULT_DRAWING_STYLE, stroke: '#ffeb3b', fill: '#ffeb3b',
-  fillOpacity: 20, width: 2, fontSize: 22, textColor: '#000000', zone: zoneSettings };
+export const zoneStyle: DrawingStyle = { ...DEFAULT_DRAWING_STYLE, stroke: '#9c27b0', fill: '#9c27b0',
+  fillOpacity: 20, width: 1, fontSize: 12, textColor: '#131722', zone: zoneSettings };
 export const noteSettings: NoteSettings = { background: false, border: false, wrap: false, bold: false, italic: false };
 export const noteStyle: DrawingStyle = { ...DEFAULT_DRAWING_STYLE, stroke: '#747474', fill: '#2962ff',
   fillOpacity: 20, fontSize: 12, textColor: '#161616', note: noteSettings };
@@ -36,12 +36,7 @@ export function initialFib(kind: DrawingKind, legacy = false): FibSettings {
     2.618, 3, 3.272, 3.414, 3.618, 4, 4.236, 4.414, 4.618, -.272, -.618];
   const active = kind === 'fibExtension' ? [0, .382, .618, 1, 1.272, 1.618, 2.618]
     : kind === 'fibChannel' ? [0, .236, .382, .5, .618, .786, 1, 1.618] : [0, .236, .382, .5, .618, .786, 1];
-  const retracement = [0, .3, .382, .5, .618, .786, 1, 1.618, 2.618, .812, 4.236, -1.728,
-    1.414, 2.272, 2.414, 2, 3, 3.272, 3.414, 4, 4.272, 4.414, 4.618, 4.764];
-  const levels = kind === 'fibRetracement' && !legacy
-    ? retracement.map(ratio => ({ ratio, enabled: [0, .5, 1].includes(ratio),
-      color: ratio === .618 ? '#a99843' : ratio === .786 ? '#5982bd' : undefined }))
-    : ratios.map(ratio => ({ ratio, enabled: active.includes(ratio) }));
+  const levels = ratios.map(ratio => ({ ratio, enabled: active.includes(ratio) }));
   return { levels, guide: kind === 'fibExtension',
     guideColor: DEFAULT_DRAWING_STYLE.stroke, guideWidth: 1, guideDash: 'dashed',
     reverse: legacy && kind === 'fibRetracement', percent: false };

@@ -304,8 +304,19 @@ export function extraDrawingFigures(kind: AddedDrawing, points: readonly Point[]
     case 'cypher': return pattern(points,['X','A','B','C','D'],showLabels);
     case 'threeDrives': return pattern(points,['0','1','A','2','C','3'],showLabels);
     case 'trianglePattern': return pattern(points,['A','B','C','D','E'],showLabels);
-    case 'headShoulders': return [...pattern(points,['','ЛП','','Г','','ПП',''],showLabels),
-      ...(points.length >= 5 ? [line(extend(points[4],points[2],bounds),extend(points[2],points[4],bounds))] : [])];
+    case 'headShoulders': {
+      const result:Figure[]=[];
+      const color=style?.stroke??'#089981';
+      for(const i of [1,3,5]){
+        if(points[i+1])result.push({...polygon(points[i-1],points[i],points[i+1]),styles:{style:'fill',color:color+'26'}});
+      }
+      result.push(line(...points));
+      if(showLabels)for(const [i,name] of [[1,wording('Левое плечо','Left shoulder')],[3,wording('Голова','Head')],[5,wording('Правое плечо','Right shoulder')]] as const){
+        const p=points[i];
+        if(p)result.push({type:'text',attrs:{text:name,x:p.x,y:p.y-8,align:'center',baseline:'bottom'},styles:{style:'fill',backgroundColor:color,color:'#ffffff',borderRadius:3,size:11},ignoreEvent:true});
+      }
+      return result;
+    }
     case 'elliottImpulse': return pattern(points,['0','1','2','3','4','5'],showLabels);
     case 'elliottCorrection': return pattern(points,['0','A','B','C'],showLabels);
     case 'elliottTriangle': return pattern(points,['0','A','B','C','D','E'],showLabels);
@@ -350,9 +361,8 @@ export function extraDrawingFigures(kind: AddedDrawing, points: readonly Point[]
     case 'arrowMarker': {
       if (ab < 1) return [];
       const normal = {x:-aToB.y/ab,y:aToB.x/ab};
-      const base = interpolate(b,a,Math.min(15,ab/2)/ab);
-      return [polygon(add(a,normal,3),add(base,normal,3),add(base,normal,7),b,
-        add(base,normal,-7),add(base,normal,-3),add(a,normal,-3))];
+      const base=interpolate(b,a,.2), w=ab*.1;
+      return [polygon(a,add(base,normal,w*.58),add(base,normal,w),b,add(base,normal,-w),add(base,normal,-w*.58))];
     }
     case 'ellipse': case 'circle': {
       const center = kind === 'circle' ? a : interpolate(a,b,.5);
