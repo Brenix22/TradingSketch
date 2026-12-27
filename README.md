@@ -46,6 +46,8 @@ Ignore letter case. If the values differ, stop and download the matching version
 
 ## Explore Market Lens
 
+[Chart examples](#chart-examples) · [Workspace guide](#workspace-guide) · [Keyboard shortcuts](#keyboard-shortcuts) · [Market data](#market-data) · [Build and test](#build-and-test)
+
 | Task | In Market Lens |
 | --- | --- |
 | Compare prices | Open chart tabs or split the workspace. Link the crosshair and time range while keeping each market’s drawings separate. |
@@ -54,6 +56,129 @@ Ignore letter case. If the values differ, stop and download the matching version
 | Revisit an idea | Save workspaces, import OHLCV files and inspect locally cached history. |
 
 [Drawing examples and shortcuts](docs/charts.md) · [Build and test](docs/build.md) · [Report a bug or suggest a feature](CONTRIBUTING.md) · [Report a vulnerability privately](https://github.com/Brenix22/market-lens/security/advisories/new)
+
+## Chart examples
+
+### Mark a resistance zone
+
+On the BTCUSDT demo chart, find several candles whose highs cluster around the same price. Select **Rectangle** with **Alt+Shift+R**, click the first corner and extend the zone across the highs. Click again to finish.
+
+![Animation showing a rectangle drawn across repeated highs on the Bitcoin demo chart](docs/media/mark-zone.gif)
+
+To check the candles underneath, press **Ctrl+Alt+H** to hide the drawings. Press it again to bring them back. You can also save the rectangle's style as a named template for the next zone.
+
+### Compare markets side by side
+
+![BTCUSDT Demo on the left and ETHUSDT on Binance Futures on the right, with independent price scales](docs/media/split-view.png)
+
+The example above pairs a simulated Bitcoin chart with an Ether perpetual chart. To compare **the same symbol** on two markets instead, try this setup.
+
+1. Open **BTCUSDT** on **Binance Futures**. In the layout menu next to **Workspaces**, choose the side-by-side split.
+2. Leave market linking off. Click the right pane so its blue outline appears, then select **BTCUSDT** on **Binance Spot**.
+3. Link the crosshair and visible date range. Move across a candle to compare both charts at the same time.
+4. Draw a level on the futures chart. The spot chart keeps its own drawings, even though both tickers read BTCUSDT.
+
+**Time** aligns the rightmost candle while preserving each pane's zoom. **Date range** also adjusts candle spacing to match the visible period. Drag the divider to give one chart more room or double-click it to restore equal widths.
+
+## Workspace guide
+
+### Follow a market or revisit an earlier move
+
+Click the symbol or start typing a letter on the chart to search. Type a number to open the interval picker. Switch between candles, OHLC bars, line and area using the chart type selector.
+
+Drag the chart to explore history. The wheel zooms around the pointer over the plot and changes the vertical range over the price scale. Double-click the price scale to reset it. **Latest** returns to the newest candle and retries an interrupted live feed.
+
+Open another tab to keep a second setup available. Each tab remembers its market, timeframe, chart type, zoom and indicators. Drag tabs to reorder them. Named workspaces also remember the chart layout.
+
+### Draw, snap and organize
+
+| Task | How to do it |
+| --- | --- |
+| Keep frequently used tools nearby | Star tools in **Drawing tools** and drag the favorites bar by its grip. Click a group icon to reuse its last tool. |
+| Place an anchor precisely | Use **Snap nearby** near a candle or **Snap OHLC** for the nearest open, high, low or close. Hold **Ctrl** to temporarily toggle snapping. |
+| Finish a curve | Place at least two points, then right-click or press **Esc** to keep the curve and return to the pointer. |
+| Move several drawings together in the tree | Select rows with **Ctrl**, or hold **Ctrl** and drag from empty chart space to select intersecting drawings. Group them in **Object Tree**, then drag the folder to reorder it. |
+| Reuse a style | Preview changes in **Drawing properties**, set colors and opacity, then save a template for that tool. |
+
+### Plan a long or short position
+
+Choose **Long Position** or **Short Position**. Place the entry and end point, then drag the stop and target handles. For exact prices, open **Place and edit levels**.
+
+In **Properties**, choose fixed or percentage risk, set the quantity mode and enter fees. Move the stop while keeping the entry and target fixed to see how the estimated quantity, risk, potential profit and reward-to-risk ratio change.
+
+### Read indicators alongside price
+
+Open **Indicators** to add SMA, EMA, RSI or Volume. For example, put an EMA on the candles and RSI below them, then move the crosshair across the marked zone. Chart type and indicator settings are saved locally. Use **Appearance** to adjust the candles, grid, background and axes.
+
+## Keyboard shortcuts
+
+Use these with the chart focused and the text editor closed.
+
+| Action | Shortcut |
+| --- | --- |
+| Open / close a chart tab | **Ctrl+T** / **Ctrl+W** |
+| Next / previous tab | **Ctrl+Tab** / **Ctrl+Shift+Tab** |
+| Change interval | **Comma** or type a number |
+| Pan / zoom the time axis | **Ctrl+← / →** or **Ctrl+↑ / ↓** |
+| Reset the view | **Alt+R** |
+| Trend / horizontal / vertical line | **Alt+T** / **Alt+H** / **Alt+V** |
+| Cross line / Fibonacci retracement | **Alt+C** / **Alt+F** |
+| Rectangle | **Alt+Shift+R** |
+| Duplicate / delete a selected drawing | **Ctrl+D** / **Delete** |
+| Hide or restore the drawing layer | **Ctrl+Alt+H** |
+| Undo / redo | **Ctrl+Z** / **Ctrl+Y** or **Ctrl+Shift+Z** |
+
+Undo follows the order of your actions within the current tab. If you draw a line and switch symbols, the first undo returns to the previous symbol. The next one removes the line.
+
+## Market data
+
+| Source | Available data |
+| --- | --- |
+| Binance Futures | USDT perpetuals with live candle updates and historical backfill |
+| Binance Spot, Bybit Spot, OKX Spot | Public spot candles where listed |
+| Local | Simulated candles and imported CSV files |
+
+Each watchlist entry keeps its exchange and market. Choosing a different listing for the active chart leaves the other entries unchanged.
+
+<details>
+<summary>Import your own candles from CSV</summary>
+
+Choose the symbol and interval first, then click **Import CSV**. The first six columns must follow this order. The header is optional.
+
+```csv
+timestamp,open,high,low,close,volume
+2026-01-05T00:00:00Z,100,104,99,103,1250
+2026-01-05T00:05:00Z,103,105,101,102,980
+```
+
+These are simulated five-minute candles. Use candle opening times aligned to UTC interval boundaries. Weekly candles start on Monday. You can also use Unix timestamps in seconds, milliseconds or microseconds.
+
+</details>
+
+<details>
+<summary>Where drawings and candles are stored</summary>
+
+The Windows app keeps candles and drawings in `%APPDATA%\Analogue\market.sqlite`. Demo, CSV and exchange charts have separate drawings. If a level seems to be missing, check the source, symbol and interval visibility first. For a backup, close the app fully and copy the whole profile as described in [Quick start](#quick-start).
+
+</details>
+
+## Build and test
+
+Market Lens uses TypeScript, Electron, KLineChart and SQLite. On Windows with Node.js 24 and npm installed, run these commands from the repository root.
+
+```powershell
+npm ci
+npm start
+```
+
+| Command | Purpose |
+| --- | --- |
+| `npm test` | Run the automated tests |
+| `npm run build` | Compile TypeScript and bundle the chart interface |
+| `node scripts/smoke.mjs` | Check the Electron interface after building |
+| `npm run package` | Create the Windows application folder under `release` |
+
+[Build instructions](docs/build.md) · [Release checklist](docs/releasing.md)
 
 ## Roadmap
 
