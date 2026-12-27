@@ -41,3 +41,10 @@
 /cloud/*
 !/cloud/sync-worker.ts
 !/cloud/sync-schema.sql
+
+!/CHANGELOG.md
+!/CONTRIBUTING.md
+!/SECURITY.md
+!/docs/build.md
+!/docs/charts.md
+!/docs/releasing.md
