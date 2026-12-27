@@ -113,7 +113,7 @@ function render(chart:Chart, host:HTMLElement, info:Info, inspect:(index?:number
   ctx.font = '12px "Segoe UI"';
   ctx.fillText(info.caption+'  ·  '+time,margin,18,width);
   ctx.font = 'bold 19px "Segoe UI"';
-  ctx.fillText('Market Lens',margin,h-16);
+  ctx.fillText('TradingSketch',margin,h-16);
   ctx.translate(margin,top);
   ctx.beginPath(); ctx.rect(0,0,width,height); ctx.clip();
   const gradient = ctx.createLinearGradient(0,0,0,height);

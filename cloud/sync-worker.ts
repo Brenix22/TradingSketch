@@ -127,14 +127,14 @@ export async function serveSync(request:Request,env:Env):Promise<Response> {
   if (route === 'workspace' && request.headers.get('X-Market-Lens-Account') !== account.id) return json(null,409);
   if (method !== 'GET' && request.headers.get('Origin') !== env.PUBLIC_ORIGIN && !auth) return json(null,403);
   if (route === 'connect' && method === 'GET') {
-    return page('Подключение Market Lens на ПК',`<form method="post" action="${prefix}device-code"><button>Создать одноразовый код</button></form>`);
+    return page('Подключение TradingSketch на ПК',`<form method="post" action="${prefix}device-code"><button>Создать одноразовый код</button></form>`);
   }
   if (route === 'device-code' && method === 'POST' && !auth) {
     const code = authCode();
     await env.DB.prepare('DELETE FROM sync_codes WHERE expires <= ?').bind(seconds()).run();
     await env.DB.prepare('INSERT INTO sync_codes VALUES (?, ?, ?, ?)').bind(await hash(code),account.id,account.email,seconds()+300).run();
     if (request.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded')) {
-      return page('Код для ПК',`<p>Вставьте код в окне «Аккаунт» в Market Lens. Код действует пять минут.</p><code>${code}</code>`);
+      return page('Код для ПК',`<p>Вставьте код в окне «Аккаунт» в TradingSketch. Код действует пять минут.</p><code>${code}</code>`);
     }
     return json(code);
   }

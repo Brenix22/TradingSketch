@@ -13,7 +13,7 @@ import { desktopSync } from './sync-desktop.ts';
 import type { SyncSnapshot } from './sync-model.ts';
 import { appLanguage, translate, useUiLanguage } from './i18n.ts';
 
-// Keep existing databases and Chromium storage across the Market Lens rename.
+// Keep existing databases and Chromium storage across the TradingSketch rename.
 if (!app.commandLine.hasSwitch('user-data-dir')) {
   const profile = join(app.getPath('appData'), 'Analogue');
   app.setPath('userData', profile);
@@ -60,7 +60,7 @@ function stopLive(sender: WebContents, id?: number): Promise<unknown> {
 
 function request(message: WorkerRequest): Promise<unknown> {
   return new Promise((resolve, reject) => {
-    if (!worker) { reject(new Error('The local data worker is unavailable. Restart Market Lens.')); return; }
+    if (!worker) { reject(new Error('The local data worker is unavailable. Restart TradingSketch.')); return; }
     const id = ++nextId;
     pending.set(id, { resolve, reject });
     worker.postMessage({ id, message });
@@ -96,7 +96,7 @@ function startWorker() {
     pending.clear();
   };
   worker.on('error', fail);
-  worker.on('exit', () => fail(new Error('The local data worker stopped. Restart Market Lens.')));
+  worker.on('exit', () => fail(new Error('The local data worker stopped. Restart TradingSketch.')));
 }
 
 function handle(channel: string, fn: (event: IpcMainInvokeEvent, ...args: any[]) => unknown) {
@@ -112,7 +112,7 @@ let alertService:ReturnType<typeof startAlerts>|undefined;
 function startWindow() {
   const smokeMode = process.env.ANALOGUE_SMOKE_MODE === '1';
   const window = new BrowserWindow({
-    title: 'Market Lens', width: 1450, height: 920, minWidth: 800, minHeight: 570,
+    title: 'TradingSketch', width: 1450, height: 920, minWidth: 800, minHeight: 570,
     backgroundColor: '#000000',
     ...(process.platform === 'win32' ? {
       titleBarStyle: 'hidden' as const,
@@ -271,7 +271,7 @@ else {
     });
     startWindow();
   }).catch(error => {
-    dialog.showErrorBox('Не удалось запустить Market Lens', marketError((error as Error).message));
+    dialog.showErrorBox('Не удалось запустить TradingSketch', marketError((error as Error).message));
     app.quit();
   });
   app.on('window-all-closed', () => app.quit());

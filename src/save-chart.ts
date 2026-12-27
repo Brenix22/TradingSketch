@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { open, unlink } from 'node:fs/promises';
 
 export async function saveChart(directory: string, symbol: string, png: Uint8Array, date = new Date()) {
-  const prefix = symbol.replace(/[^\p{L}\p{N}_-]/gu, '').slice(0,64) || 'Market Lens';
+  const prefix = symbol.replace(/[^\p{L}\p{N}_-]/gu, '').slice(0,64) || 'TradingSketch';
   const pad = (n: number) => String(n).padStart(2,'0');
   const stamp = [date.getFullYear(),pad(date.getMonth()+1),pad(date.getDate())].join('-') + '_' +
     [date.getHours(),date.getMinutes(),date.getSeconds()].map(pad).join('-');

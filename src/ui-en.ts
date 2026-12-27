@@ -541,7 +541,7 @@ ETF на S&P 500|S&P 500 ETF
 Повторить|Retry
 Не удалось сохранить рисунки|Could not save drawings
 Сохранение рисунков|Saving drawings
-Дождитесь сохранения изменений. После этого Market Lens закроется.|Wait for your changes to save. Market Lens will then close.
+Дождитесь сохранения изменений. После этого TradingSketch закроется.|Wait for your changes to save. TradingSketch will then close.
 Рисунки сохраняются…|Saving drawings…
 Рисунки сохранены|Drawings saved
 Изменение не сохранено|Change could not be saved
@@ -751,7 +751,7 @@ ETF на S&P 500|S&P 500 ETF
 параметров|parameters
 Среднее значение цены закрытия за выбранное число свечей.|Average closing price over the selected number of candles.
 Средняя с повышенным весом последних цен закрытия.|Moving average that weights recent closing prices more heavily.
-Разметка максимумов HH и LH, минимумов HL и LL и пробоев. Реализация Market Lens по образцу SANCHO_DT. Расчёты могут отличаться от оригинала.|Marks HH and LH highs, HL and LL lows, and structure breaks. Market Lens implementation inspired by SANCHO_DT. Calculations may differ.
+Разметка максимумов HH и LH, минимумов HL и LL и пробоев. Реализация TradingSketch по образцу SANCHO_DT. Расчёты могут отличаться от оригинала.|Marks HH and LH highs, HL and LL lows, and structure breaks. TradingSketch implementation inspired by SANCHO_DT. Calculations may differ.
 Соотношение роста и снижения цены за выбранный период.|Ratio of upward and downward price changes over the selected period.
 Объём сделок по свечам.|Trading volume by candle.
 Условия сигналов|Signal conditions
@@ -902,7 +902,7 @@ Shift + клик по графику|Shift + click the chart
 Предыдущий инструмент списка|Previous watchlist symbol
 ↑ / Shift+Пробел|↑ / Shift+Space
 Аккаунт|Account
-Аккаунт Market Lens|Market Lens account
+Аккаунт TradingSketch|TradingSketch account
 Код для ПК|Desktop code
 Войдите в Google, чтобы синхронизировать рисунки и рабочие пространства.|Sign in with Google to sync drawings and workspaces.
 Войти через Google|Sign in with Google
@@ -948,9 +948,9 @@ Shift + клик по графику|Shift + click the chart
 По закрытию|On close
 Ожидание сделок|Waiting for trades
 В сети|Online
-Market Lens · Оповещения|Market Lens · Alerts
-Открыть Market Lens|Open Market Lens
-Выйти из Market Lens|Quit Market Lens
+TradingSketch · Оповещения|TradingSketch · Alerts
+Открыть TradingSketch|Open TradingSketch
+Выйти из TradingSketch|Quit TradingSketch
 Не удалось создать значок в трее.|Could not create the system tray icon.
 Windows не показала уведомление. Проверьте параметры уведомлений и режим «Не беспокоить».|Windows did not show the notification. Check notification and Do Not Disturb settings.
 вверх|up
@@ -977,8 +977,8 @@ Binance Futures вернула неполный ряд свечей. Отобр�
 Выберите CSV-файл размером менее 100 МБ.|Choose a CSV file under 100 MB.
 Некорректный идентификатор рисунка.|Invalid drawing ID.
 Некорректное групповое изменение рисунков.|Invalid batch of drawing changes.
-Локальный модуль данных недоступен. Перезапустите Market Lens.|The local data worker is unavailable. Restart Market Lens.
-Локальный модуль данных остановлен. Перезапустите Market Lens.|The local data worker stopped. Restart Market Lens.
+Локальный модуль данных недоступен. Перезапустите TradingSketch.|The local data worker is unavailable. Restart TradingSketch.
+Локальный модуль данных остановлен. Перезапустите TradingSketch.|The local data worker stopped. Restart TradingSketch.
 Недопустимое окно приложения.|Invalid app window.
 Некорректная дата или время|Invalid date or time
 Ожидаются шесть полей: время, открытие, максимум, минимум, закрытие и объём|Expected six fields: time, open, high, low, close and volume
@@ -1043,7 +1043,7 @@ SMA + полосы Боллинджера|SMA + Bollinger Bands
 ▷ Добавить на график|▷ Add to chart
 Код индикатора|Indicator code
 Справка|Help
-Market Lens · Pine 6 (частично)|Market Lens · Pine 6 subset
+TradingSketch · Pine 6 (частично)|TradingSketch · Pine 6 subset
 Мой индикатор|My indicator
 Стр.|Line
 , стлб.|, column
@@ -1065,7 +1065,7 @@ Market Lens · Pine 6 (частично)|Market Lens · Pine 6 subset
 Переместить вправо|Move right
 Добавить ещё один экземпляр|Add another instance
 Открыть…|Open…
-Формулы Market Lens|Market Lens formulas
+Формулы TradingSketch|TradingSketch formulas
 Одна команда на строку. overlay=true выводит линии поверх свечей. Ctrl+пробел открывает подсказки. Ctrl+Enter применяет код.|Use one statement per line. overlay=true plots lines on the price chart. Press Ctrl+Space for suggestions and Ctrl+Enter to apply.
 Несколько значений и цвет по условию|Multiple values and conditional color
 Хранилище рисунков не поддерживает синхронизацию.|This drawing store does not support sync.

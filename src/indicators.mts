@@ -529,7 +529,7 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
     const calc=item.study?program(item.study):undefined;
     details.textContent=calc?uiText('Пользовательский индикатор · ')+calc.params.length+uiText(' параметров'):
       ({MA:uiText('Среднее значение цены закрытия за выбранное число свечей.'),EMA:uiText('Средняя с повышенным весом последних цен закрытия.'),
-        MAPPER:uiText('Разметка максимумов HH и LH, минимумов HL и LL и пробоев. Реализация Market Lens по образцу SANCHO_DT. Расчёты могут отличаться от оригинала.'),
+        MAPPER:uiText('Разметка максимумов HH и LH, минимумов HL и LL и пробоев. Реализация TradingSketch по образцу SANCHO_DT. Расчёты могут отличаться от оригинала.'),
         RSI:uiText('Соотношение роста и снижения цены за выбранный период.'),VOL:uiText('Объём сделок по свечам.'),CUSTOM:''})[item.kind];
     panel.append(title,details);
     if(calc?.conditions.length){

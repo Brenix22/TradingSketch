@@ -43,7 +43,7 @@ export function mountStudyEditor(apply:(study:StudyData,target?:string)=>string,
     '<div class="study-tools"><button data-act="menu" aria-haspopup="true"><span></span>⌄</button><button data-act="run" title="Ctrl+Enter">▷ Добавить на график</button><button data-act="save" title="Ctrl+S">Сохранить</button><button data-act="more" title="Ещё">•••</button></div>'+
     '<div class="study-menu" hidden></div>'+
     '<div class="study-code"><div class="study-lines"></div><pre aria-hidden="true"></pre><textarea aria-label="Код индикатора" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div>'+
-    '<div class="study-note" role="status"></div><footer><button data-act="help">Справка</button><span></span>Market Lens · Pine 6 (частично)</footer>';
+    '<div class="study-note" role="status"></div><footer><button data-act="help">Справка</button><span></span>TradingSketch · Pine 6 (частично)</footer>';
   host.append(dock);
   const input=dock.querySelector('textarea')!, pre=dock.querySelector('pre')!;
   const lines=dock.querySelector<HTMLElement>('.study-lines')!, note=dock.querySelector<HTMLElement>('.study-note')!;
@@ -211,7 +211,7 @@ export function mountStudyEditor(apply:(study:StudyData,target?:string)=>string,
   btn('help').onclick=()=>{
     showMenu();
     popup.classList.remove('end');
-    popup.innerHTML=uiMarkup('<strong>Формулы Market Lens</strong><p>Одна команда на строку. overlay=true выводит линии поверх свечей. Ctrl+пробел открывает подсказки. Ctrl+Enter применяет код.</p><code>indicator("Средняя", overlay=true)\nn = input.int(20, "Период", minval=1)\nplot(ta.ema(close, n), color=color.blue)</code><p></p>');
+    popup.innerHTML=uiMarkup('<strong>Формулы TradingSketch</strong><p>Одна команда на строку. overlay=true выводит линии поверх свечей. Ctrl+пробел открывает подсказки. Ctrl+Enter применяет код.</p><code>indicator("Средняя", overlay=true)\nn = input.int(20, "Период", minval=1)\nplot(ta.ema(close, n), color=color.blue)</code><p></p>');
     const example=document.createElement('code');
     example.textContent='indicator("MACD")\n[m, s, h] = ta.macd(close, 12, 26, 9)\nplot(h, style=plot.style_columns, color=h >= 0 ? color.teal : color.red)\nplot(m)\nplot(s, color=color.orange)';
     const heading=document.createElement('p');

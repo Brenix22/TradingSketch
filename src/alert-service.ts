@@ -38,10 +38,10 @@ export function startAlerts(win:BrowserWindow) {
     refreshTrayLabels();
   }
   function refreshTrayLabels() {
-    tray?.setToolTip(translate('Market Lens · Оповещения'));
+    tray?.setToolTip(translate('TradingSketch · Оповещения'));
     tray?.setContextMenu(Menu.buildFromTemplate([
-      {label:translate('Открыть Market Lens'),click:show},
-      {label:translate('Выйти из Market Lens'),click:()=>{exiting=true;show();win.close();}}
+      {label:translate('Открыть TradingSketch'),click:show},
+      {label:translate('Выйти из TradingSketch'),click:()=>{exiting=true;show();win.close();}}
     ]));
   }
   try { updateTray(store.pref('tray')==='true'); } catch { warning='Не удалось создать значок в трее.'; }
@@ -62,7 +62,7 @@ export function startAlerts(win:BrowserWindow) {
     const label=translate(e.direction==='up'?'вверх':'вниз');
     const price=translate('Цена');
     try {
-      const n=new Notification({title:'Market Lens · '+symbol+' · '+(e.name||price),
+      const n=new Notification({title:'TradingSketch · '+symbol+' · '+(e.name||price),
         body:translate(SOURCE_LABELS[feed as Source])+' · '+time+'\n'+(e.detail??(translate('Пересечение')+' '+label+' '+e.price))+' · '+price+' '+e.actual+(e.message?'\n'+e.message:''),
         silent:true});
       notices.add(n);

@@ -32,7 +32,7 @@ export function mountDrawingSaves(status: HTMLElement, closeApi: DrawingCloseApi
       return;
     }
     heading.textContent = recovery ? uiText('Не удалось сохранить рисунки') : uiText('Сохранение рисунков');
-    detail.textContent = recovery?.message ?? uiText('Дождитесь сохранения изменений. После этого Market Lens закроется.');
+    detail.textContent = recovery?.message ?? uiText('Дождитесь сохранения изменений. После этого TradingSketch закроется.');
     keepOpen.hidden = !closeAttempt;
     retry.hidden = discard.hidden = !recovery;
     if (!dialog.open) dialog.showModal();

@@ -1,12 +1,12 @@
-![Market Lens — Desktop charting for Windows](docs/media/banner.svg)
+![TradingSketch — Desktop charting for Windows](docs/media/banner.svg)
 
 **One symbol, two markets, separate drawings.** Line up Bitcoin spot and perpetual candles, mark a level on either chart and return to your saved workspace. Start with simulated data or follow public exchange feeds.
 
-[![Download Market Lens for Windows x64](https://img.shields.io/badge/Download_Windows_x64-v0.4.0-116856?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Brenix22/market-lens/releases/download/v0.4.0/Market-Lens-0.4.0-Windows-x64.zip)
+[![Download TradingSketch for Windows x64](https://img.shields.io/badge/Download_Windows_x64-v0.4.0-116856?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.0/Market-Lens-0.4.0-Windows-x64.zip)
 
-[Latest release](https://github.com/Brenix22/market-lens/releases/latest) · [Quick start](#quick-start) · [Chart guide](docs/charts.md) · [What's new](CHANGELOG.md) · [Security](SECURITY.md)
+[Latest release](https://github.com/Brenix22/TradingSketch/releases/latest) · [Quick start](#quick-start) · [Chart guide](docs/charts.md) · [What's new](CHANGELOG.md) · [Security](SECURITY.md)
 
-Download the **Windows x64 ZIP**, extract the **entire folder** and open **Market Lens.exe**. Keep the executable alongside its files. The source archives on GitHub are for developers.
+Download the **Windows x64 ZIP**, extract the **entire folder** and open **Market Lens.exe** (the original executable name in v0.4.0). Keep the executable alongside its files. The source archives on GitHub are for developers.
 
 ![BTCUSDT demo showing a breakout above a marked resistance zone, volume and RSI](docs/media/price-action.png)
 
@@ -27,7 +27,7 @@ Open PowerShell in the folder containing the ZIP and run
 (Get-FileHash '.\Market-Lens-0.4.0-Windows-x64.zip' -Algorithm SHA256).Hash
 ```
 
-Expected SHA-256 from the [release](https://github.com/Brenix22/market-lens/releases/tag/v0.4.0)
+Expected SHA-256 from the [release](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.0)
 
 `484ee12e643d06c5bc0303a0633d84478f06f18936de030fae1d54e0966be6cb`
 
@@ -38,24 +38,24 @@ Ignore letter case. If the values differ, stop and download the matching version
 <details>
 <summary>Update and keep your drawings</summary>
 
-1. Fully quit Market Lens, including the tray icon. In File Explorer, open `%APPDATA%` and copy the entire **Analogue** folder to a private backup location. Market Lens retains this profile name for compatibility.
+1. Fully quit TradingSketch, including the tray icon. In File Explorer, open `%APPDATA%` and copy the entire **Analogue** folder to a private backup location. TradingSketch retains this profile name for compatibility.
 2. Extract the new ZIP into a fresh application folder. Keep the previous folder until you have checked your workspace.
-3. Launch **Market Lens.exe** under the same Windows account. Check the same exchange, symbol and workspace for your drawings. If anything is missing, quit and keep your backup intact.
+3. Launch the executable from the new folder under the same Windows account. Check the same exchange, symbol and workspace for your drawings. If anything is missing, quit and keep your backup intact.
 
 </details>
 
-## Explore Market Lens
+## Explore TradingSketch
 
 [Chart examples](#chart-examples) · [Workspace guide](#workspace-guide) · [Keyboard shortcuts](#keyboard-shortcuts) · [Market data](#market-data) · [Build and test](#build-and-test)
 
-| Task | In Market Lens |
+| Task | In TradingSketch |
 | --- | --- |
 | Compare prices | Open chart tabs or split the workspace. Link the crosshair and time range while keeping each market’s drawings separate. |
 | Study a setup | Mark zones, snap lines to candles, and adjust entry, stop and target levels on the chart. |
 | Follow a market | Organize watchlists, set price alerts and browse older candles while the latest quote updates. |
 | Revisit an idea | Save workspaces, import OHLCV files and inspect locally cached history. |
 
-[Drawing examples and shortcuts](docs/charts.md) · [Build and test](docs/build.md) · [Report a bug or suggest a feature](CONTRIBUTING.md) · [Report a vulnerability privately](https://github.com/Brenix22/market-lens/security/advisories/new)
+[Drawing examples and shortcuts](docs/charts.md) · [Build and test](docs/build.md) · [Report a bug or suggest a feature](CONTRIBUTING.md) · [Report a vulnerability privately](https://github.com/Brenix22/TradingSketch/security/advisories/new)
 
 ## Chart examples
 
@@ -164,7 +164,7 @@ The Windows app keeps candles and drawings in `%APPDATA%\Analogue\market.sqlite`
 
 ## Build and test
 
-Market Lens uses TypeScript, Electron, KLineChart and SQLite. On Windows with Node.js 24 and npm installed, run these commands from the repository root.
+TradingSketch uses TypeScript, Electron, KLineChart and SQLite. On Windows with Node.js 24 and npm installed, run these commands from the repository root.
 
 ```powershell
 npm ci
@@ -186,7 +186,7 @@ A browser edition for phones, tablets and desktops is in development. The packag
 
 ## License
 
-Copyright © 2026 [Brenix22](https://github.com/Brenix22). Market Lens is licensed under the [GNU GPL version 3 only](LICENSE) (`GPL-3.0-only`).
+Copyright © 2026 [Brenix22](https://github.com/Brenix22). TradingSketch is licensed under the [GNU GPL version 3 only](LICENSE) (`GPL-3.0-only`).
 
 You may use, modify and sell copies. When distributing a derived work, keep the [original attribution](NOTICE), identify your changes and their dates, and license the covered work under GPLv3. If you distribute binaries, provide recipients with access to the corresponding source as described in section 6. Private edits do not require publication.
 

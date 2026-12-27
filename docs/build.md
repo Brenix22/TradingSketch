@@ -1,4 +1,4 @@
-# Build Market Lens on Windows
+# Build TradingSketch on Windows
 
 Use Node.js 24 and npm. Run these commands from the repository root in PowerShell. Use a separate Windows test account to keep your usual profile untouched.
 
@@ -16,7 +16,7 @@ npm start
 | `node scripts/smoke.mjs` | Exercise the Electron interface after building |
 | `npm run package` | Create a Windows application folder under `release` |
 
-Keep **Market Lens.exe** together with the other files in its packaged folder.
+Keep **TradingSketch.exe** together with the other files in its packaged folder.
 
 Run the build before the smoke test. Packaging replaces the output for the same version. Keep any archive you intend to distribute outside that output directory.
 

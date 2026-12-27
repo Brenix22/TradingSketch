@@ -14,7 +14,7 @@ export function mountAccountSync(api: MarketApi, drain: () => Promise<void>, tra
   dialog.className = 'context-name-dialog';
   dialog.setAttribute('aria-labelledby','account-heading');
   dialog.innerHTML = uiMarkup(`
-    <h2 id="account-heading">Аккаунт Market Lens</h2>
+    <h2 id="account-heading">Аккаунт TradingSketch</h2>
     <p role="status"></p>
     <label hidden>Код для ПК <input type="text" autocomplete="off" spellcheck="false" maxlength="64"></label>
     <div class="sync-actions"></div>

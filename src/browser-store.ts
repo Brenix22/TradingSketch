@@ -14,7 +14,7 @@ export function openBrowserStore(name = 'market-lens', factory = indexedDB): Pro
     let blocked = false;
     opening.onblocked = () => {
       blocked = true;
-      reject(Error('Закройте другие вкладки Market Lens и повторите обновление.'));
+      reject(Error('Закройте другие вкладки TradingSketch и повторите обновление.'));
     };
     opening.onerror = () => reject(opening.error);
     opening.onupgradeneeded = ({oldVersion}) => {
