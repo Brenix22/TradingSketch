@@ -58,3 +58,11 @@ Ignore letter case. If the values differ, stop and download the matching version
 ## Roadmap
 
 A browser edition for phones, tablets and desktops is in development. The packaged download above is for Windows x64.
+
+## License
+
+Copyright © 2026 [Brenix22](https://github.com/Brenix22). Market Lens is licensed under the [GNU GPL version 3 only](LICENSE) (`GPL-3.0-only`).
+
+You may use, modify and sell copies. When distributing a derived work, keep the [original attribution](NOTICE), identify your changes and their dates, and license the covered work under GPLv3. If you distribute binaries, provide recipients with access to the corresponding source as described in section 6. Private edits do not require publication.
+
+Third-party components retain their own licenses.
