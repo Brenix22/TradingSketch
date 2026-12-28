@@ -194,8 +194,8 @@ export function mountDrawingWorkspace(
   const saves = mountDrawingSaves(get('drawing-save-status'), closeApi, report);
   const drawings: ChartDrawings = new ChartDrawings(chart, {
     drawings: instrument => api.drawings(instrument),
-    saveDrawing: (instrument, drawing) => saves.persist(() => api.saveDrawing(instrument, drawing)),
-    applyDrawings: (instrument, batch) => saves.persist(() => api.applyDrawings(instrument, batch))
+    saveDrawing: (instrument, drawing) => saves.persist(() => api.saveDrawing(instrument, drawing).then(()=>{window.dispatchEvent(new Event("ts-workspace-change"))})),
+    applyDrawings: (instrument, batch) => saves.persist(() => api.applyDrawings(instrument, batch).then(()=>{window.dispatchEvent(new Event("ts-workspace-change"))}))
   }, setTool, () => {}, chartText.open, report, renderObjects, editObject, {
     defaults: lastStyle, interval, cancelNote: chartText.cancel,
     rememberStyle: item => preferences.setItem('drawing-last:' + item.kind, JSON.stringify({ style:item.style, position:item.position })),

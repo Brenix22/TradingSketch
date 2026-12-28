@@ -1,26 +1,28 @@
+import {bindProfile,authMessage,logout} from './user-profile.mts';
 import {initializeApp} from 'firebase/app';
 import {initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,browserPopupRedirectResolver,
   GoogleAuthProvider,signInWithCredential,signInWithPopup,signInWithEmailAndPassword,createUserWithEmailAndPassword,
-  sendPasswordResetEmail,signOut,setPersistence,browserSessionPersistence} from 'firebase/auth';
+  sendPasswordResetEmail,sendEmailVerification,setPersistence,browserSessionPersistence} from 'firebase/auth';
 declare const WEB_AUTH_CONFIG: {apiKey:string;authDomain:string;projectId:string;appId:string} | null;
 const config=WEB_AUTH_CONFIG;
+
 import {appLanguage} from './i18n.ts';
 
-export const auth=config?initializeAuth(initializeApp(config),{persistence:[indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence]}):null;
+export const auth=config?initializeAuth(initializeApp(config),{persistence:[indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence] }):null;
 if(auth) auth.languageCode=appLanguage;
 const t=(en:string,ru:string)=>appLanguage==='ru'?ru:en;
 const login=t('Log in','Войти'), signup=t('Sign up','Регистрация');
 
 export function accountAction(close:()=>void){
-  const client=auth;
   const button=document.createElement('button');
   button.type='button';
   button.id='login-action';
+  const client=auth;
   if(!client){button.hidden=true;return button;}
   button.textContent=client.currentUser?t('Log out','Выйти'):login;
   button.onclick=async()=>{
     close();
-    if(client.currentUser) await signOut(client);
+    if(client.currentUser) await logout(client);
     else showLogin(client);
   };
   return button;
@@ -89,10 +91,7 @@ function showLogin(auth:import("firebase/auth").Auth){
           t('Cannot start browser sign-in. Try email.','Не удалось открыть вход через браузер. Попробуйте почту.');
         return;
       }
-      status.textContent=code==='auth/popup-closed-by-user'?'':code==='auth/invalid-credential'?t('Check your email and password.','Проверьте почту и пароль.'):
-        code==='auth/weak-password'?t('Use at least six characters.','Нужно не менее шести символов.'):
-        code==='auth/email-already-in-use'?t('Email already registered.','Эта почта уже зарегистрирована.'):
-        t('Could not complete the request.','Не удалось выполнить запрос.')+' '+(code??'');
+      status.textContent=authMessage(error);
     } finally {busy=false;}
   }
   el('login-close').onclick=()=>dialog.close();
@@ -118,7 +117,8 @@ function showLogin(auth:import("firebase/auth").Auth){
     void run(async()=>{
       const persist=form.querySelector<HTMLInputElement>('[name=remember]')!.checked;
       await setPersistence(auth,persist?indexedDBLocalPersistence:browserSessionPersistence);
-      await (create?createUserWithEmailAndPassword:signInWithEmailAndPassword)(auth,email.value.trim(),password.value);
+      const result=await (create?createUserWithEmailAndPassword:signInWithEmailAndPassword)(auth,email.value.trim(),password.value);
+      if(create)await sendEmailVerification(result.user).catch(()=>{});
     });
   };
   display(false);
@@ -171,5 +171,13 @@ export function createProfileMenu(fullscreen?:()=>void){
   guest.popoverTargetElement=profile;
   if(auth?.currentUser) guest.textContent=guest.title[0].toUpperCase();
   else guest.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0Z"/></svg>';
+  if(auth?.currentUser)bindProfile(auth,auth?.currentUser,guest,profile);
+  if(!auth?.currentUser&&sessionStorage.getItem('ts-expired')){
+    sessionStorage.removeItem('ts-expired');
+    const notice=document.createElement('dialog');
+    notice.textContent=t('Session ended. Please sign in again. ','Сеанс завершён. Войдите заново. ');
+    const ok=document.createElement('button');ok.textContent='OK';ok.onclick=()=>notice.close();notice.append(ok);
+    document.body.append(notice);notice.onclose=()=>notice.remove();notice.showModal();
+  }
   return {guest,profile};
 }

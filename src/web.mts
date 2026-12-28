@@ -29,6 +29,6 @@ function mount(user:import("firebase/auth").User|null){
   window.addEventListener('pageshow',event=>{if(event.persisted) location.reload();});
   const login=!!uid && (sessionStorage.getItem('ts-login') || !storage.getItem('workspace-chart-tabs'));
   sessionStorage.removeItem('ts-login');
-  startChart({...platform,preferences:storage},mountWebHeader,login?loginInstrument(storage):undefined);
+  startChart({...platform,accountId:uid||undefined,preferences:storage},mountWebHeader,login?loginInstrument(storage):undefined);
 }
 if(auth) onAuthStateChanged(auth,mount); else mount(null);

@@ -61,3 +61,5 @@
 !/scripts/desktop.mjs
 !/ui/desktop-login.html
 !/scripts/package-windows.mjs
+
+!/firestore.rules

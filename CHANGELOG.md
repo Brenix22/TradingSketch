@@ -1,5 +1,24 @@
 # TradingSketch changelog
 
+## [0.4.20](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.20)
+
+[Open TradingSketch Web](https://tradingsketch.web.app) · [Download Windows x64](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.20/TradingSketch-0.4.20-Windows-x64.zip) · [Source code](https://github.com/Brenix22/TradingSketch/tree/v0.4.20)
+
+### Take your charts from desktop to phone
+
+Open the website on a computer, tablet or phone. The browser tab shows the active symbol, live price and daily change. Perpetual contracts use the .P suffix. You can follow a price while working in another tab.
+
+1. On the device with your drawings, sign in and open **Profile → Data**. Download a JSON copy for your records.
+2. Select **Cloud sync → Enable sync** and wait for **Synced**.
+3. Sign in with the same account on your other device and connect once there. If you want the first device's version of conflicting items, select **Keep cloud versions**.
+
+Drawings, templates, watchlists, favorites and chart settings sync automatically after setup. Offline edits stay local until the app reconnects. Reopen the app if you closed it before upload. Conflicting edits require a choice. Independent changes can still sync.
+
+### Profile and drawing updates
+- Edit your display name, manage sign-in settings, verify email and review registered sessions. Device photos stay local. Offline devices receive sign-out requests when they reconnect.
+- Fixed avatar sizing in the profile menu. Compressed workspace transfers and limited retries after connection failures.
+- Horizontal lines, horizontal rays and vertical lines appear on click. Moving the pointer before placement no longer draws a preview line.
+
 ## [0.4.2](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.2)
 
 [Download for Windows x64](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.2/TradingSketch-0.4.2-Windows-x64.zip) · [Open the web app](https://tradingsketch.web.app) · [Source and build scripts](https://github.com/Brenix22/TradingSketch/tree/v0.4.2)

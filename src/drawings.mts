@@ -208,6 +208,8 @@ for (const kind of TOOLS) {
       return [{type:'rect',attrs:{x:0,y:min,width:bounding.width,height:max-min},styles:{style:'fill',color:selectionBlue+'40'},ignoreEvent:true}, ...labels];
     },
     createPointFigures({ chart, coordinates, bounding, overlay }) {
+      // One-click lines have no fixed anchor until the user places them.
+      if (overlay.currentStep === 1 && (kind === 'level' || kind === 'horizontalRay' || kind === 'verticalLine')) return [];
       coordinates = markerPixelsForSingleCandle(chart, overlay, coordinates);
       const data = overlay.extendData;
       const position: PositionFigureOptions | undefined = data?.position && {

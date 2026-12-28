@@ -16,7 +16,7 @@ const hosts = [
   'wss://ws.okx.com','wss://ws-fapi.binance.com','wss://ws-api.binance.com'
 ];
 let page = html.replace(entry,'<link rel="stylesheet" href="web.css"><link rel="icon" href="icon.png"><script type="module" src="web.js"></script>')
-  .replace("script-src 'self'; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com;", "script-src 'self' https://apis.google.com; frame-src __AUTH_FRAME__; worker-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://apis.google.com https://www.googleapis.com "+hosts.join(' ')+";")
+  .replace("script-src 'self'; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com;", "script-src 'self' https://apis.google.com; frame-src __AUTH_FRAME__; worker-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://apis.google.com https://www.googleapis.com "+hosts.join(' ')+";")
   .replace('<html lang="ru">','<html lang="en" data-web>')
   .replaceAll('Market Lens','TradingSketch');
 const files = new Set(['index.html','web.js','browser-worker.js','icon.png']);

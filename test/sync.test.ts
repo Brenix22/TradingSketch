@@ -147,3 +147,77 @@ test('cloud endpoints isolate accounts, reject CSRF, enforce revisions and consu
     assert.equal((await call('claim','POST',undefined,{code})).status,401);
   } finally { db.close(); }
 });
+
+import {accountStorage} from '../src/web-profile.ts';
+import {inspectLocalData} from '../src/local-data.ts';
+
+test('profile export and sync omit guest, credentials and other accounts',async()=>{
+  const {storage,rows,api}=device();
+  const alice=accountStorage(storage,'alice'),bob=accountStorage(storage,'bob');
+  storage.setItem('drawing-favorites','guest-private');
+  storage.setItem('firebase:authUser','token-private');
+  bob.setItem('drawing-favorites','bob-private');
+  alice.setItem('device-secret','alice-private');
+  alice.setItem('drawing-favorites','["level"]');
+  rows.set('level',draw('level',10));
+  const result=await inspectLocalData(api,alice);
+  assert.equal(result.drawings,1);
+  assert.equal(result.preferences,1);
+  assert.equal(result.pending,2);
+  assert.doesNotMatch(JSON.stringify(result.backup),/private|alice|bob/);
+  const c=cloud();
+  assert.equal((await syncWorkspace(api,c.transport,bob,{apply:true,connect:true})).state,'different-account');
+  assert.equal(c.version().revision,0);
+  await syncWorkspace(api,c.transport,alice,{apply:true,connect:true});
+  assert.equal((await inspectLocalData(api,alice)).pending,0);
+  assert.doesNotMatch(JSON.stringify(c.version()),/private/);
+  assert.equal(bob.getItem('sync-checkpoint'),null);
+  c.online(false);rows.clear();
+  accountStorage(storage,'alice').setItem('chart-type','line');
+  await assert.rejects(syncWorkspace(api,c.transport,alice,{apply:true}));
+  const restart=accountStorage(storage,'alice');
+  const pending=await inspectLocalData(api,restart);
+  assert.equal(pending.pending,2);
+  assert.equal(pending.deletions,1);
+  c.online(true);
+  await syncWorkspace(api,c.transport,restart,{apply:true});
+  assert.equal((await inspectLocalData(api,restart)).pending,0);
+  assert.equal(c.version().records['pref/chart-type'],'line');
+  assert.equal(Object.keys(c.version().records).length,2);
+});
+
+import {packWorkspace,unpackWorkspace} from '../src/workspace-codec.ts';
+test('compressed workspace, split bytes and legacy JSON',async()=>{
+ const raw=JSON.stringify({name:'Рисунок BTC'.repeat(25000)});
+ const plain=new TextEncoder().encode(raw);
+ const packed=await packWorkspace(raw);
+ assert.ok(packed.length<plain.length/4);
+ assert.equal(await unpackWorkspace([packed.slice(0,51),packed.slice(51)]),raw);
+ assert.equal(await unpackWorkspace([plain]),raw);
+ await assert.rejects(unpackWorkspace([packed.slice(0,-8)]));
+});
+test('failed initial pairing waits for explicit retry after restart',async()=>{
+ const d=device(),c=cloud(),storage=accountStorage(d.storage,'alice');
+ c.online(false);
+ const broken={...c.transport,profile:async()=>({id:'alice',email:''}),download:async()=>{throw Error('offline')}};
+ await assert.rejects(syncWorkspace(d.api,broken,storage,{connect:true,apply:true}));
+ c.online(true);
+ assert.equal((await syncWorkspace(d.api,c.transport,storage,{apply:false})).state,'unlinked');
+});
+
+test('auto sync both ways despite a conflict, defers incoming while editing',async()=>{
+ const a=device(),b=device(),server=cloud();
+ const sync=(d:ReturnType<typeof device>,idle=true)=>syncWorkspace(d.api,server.transport,d.storage,{auto:true,apply:true,connect:true,canApply:()=>idle});
+ a.rows.set('shared',draw('shared',1));
+ await sync(a);await sync(b);
+ a.rows.set('shared',draw('shared',2));b.rows.set('shared',draw('shared',3));
+ a.rows.set('from-pc',draw('from-pc',4));b.rows.set('from-mobile',draw('from-mobile',5));
+ await sync(a);
+ assert.equal((await sync(b,false)).state,'incoming');
+ assert.equal(b.rows.has('from-pc'),false);
+ await sync(b);await sync(a);
+ assert.ok(b.rows.has('from-pc')&&a.rows.has('from-mobile'));
+ assert.equal((await sync(b)).state,'conflict');
+ assert.equal(b.rows.get('shared')?.anchors[0].value,3);
+ assert.equal(a.rows.get('shared')?.anchors[0].value,2);
+});

@@ -6,17 +6,18 @@ import {
   type SyncProfile, type SyncRecords, type SyncSnapshot, type SyncTransport
 } from './sync-model.ts';
 
+export type SyncStorage=Omit<Storage,'clear'> & {accountId?:string};
 const checkpointKey = 'sync-checkpoint';
 type Checkpoint = { account: string; snapshot: SyncSnapshot };
 const empty = (): SyncRecords => Object.create(null);
 
-async function localWorkspace(api: MarketApi, storage: Storage): Promise<SyncRecords> {
+export async function localWorkspace(api: MarketApi, storage: SyncStorage): Promise<SyncRecords> {
   if (!api.drawingInstruments) throw Error(uiText('Хранилище рисунков не поддерживает синхронизацию.'));
   const records = empty();
   for (const instrument of await api.drawingInstruments()) {
     for (const drawing of await api.drawings(instrument)) records[drawingSyncKey(instrument,drawing.id)] = drawingRecord(drawing);
   }
-  for (let index = 0; index < storage.length; index++) {
+  for (let index = 0, count=storage.length; index < count; index++) {
     const key = storage.key(index);
     if (!key || !syncedPreference(key)) continue;
     const value = storage.getItem(key);
@@ -25,7 +26,7 @@ async function localWorkspace(api: MarketApi, storage: Storage): Promise<SyncRec
   return records;
 }
 
-async function applyWorkspace(api: MarketApi, storage: Storage, records: SyncRecords, changed: string[]) {
+async function applyWorkspace(api: MarketApi, storage: SyncStorage, records: SyncRecords, changed: string[]) {
   const batches = new Map<Instrument,DrawingBatch>();
   const preferences: string[] = [];
   for (const key of changed) {
@@ -49,28 +50,36 @@ async function applyWorkspace(api: MarketApi, storage: Storage, records: SyncRec
   }
 }
 
-export async function syncWorkspace(api: MarketApi, transport: SyncTransport, storage: Storage,
-  options: { apply: boolean; connect?: boolean; conflict?: { side:'local' | 'remote'; revision:number } }) {
+export async function syncWorkspace(api: MarketApi, transport: SyncTransport, storage: SyncStorage,
+  options: { apply: boolean; auto?:boolean; canApply?:()=>boolean; connect?: boolean; conflict?: { side:'local' | 'remote'; revision:number } }) {
   const account = await transport.profile();
   if (!account) return { state:'signed-out' } as const;
+  if(storage.accountId && storage.accountId!==account.id)return {state:'different-account',account} as const;
   const saved = storage.getItem(checkpointKey);
   const checkpoint = saved ? JSON.parse(saved) as Checkpoint : undefined;
   if (checkpoint && checkpoint.account !== account.id) return { state:'different-account',account } as const;
-  if (!checkpoint && !options.connect) return { state:'unlinked',account } as const;
+  if ((!checkpoint || (storage.accountId && checkpoint.snapshot.revision===0)) && !options.connect && !options.conflict) return { state:'unlinked',account } as const;
   const base = checkpoint ? validateSyncSnapshot(checkpoint.snapshot).records : empty();
   // Bind the profile before the initial upload, so a failed upload cannot be retried under another account.
   if (!checkpoint) storage.setItem(checkpointKey, JSON.stringify({account:account.id,snapshot:{revision:0,records:base}}));
   const remote = validateSyncSnapshot(await transport.download(account.id));
+  if(checkpoint && remote.revision<checkpoint.snapshot.revision)return {state:'retry',account} as const;
   const local = await localWorkspace(api,storage);
   const choice = options.conflict?.revision === remote.revision ? options.conflict.side : undefined;
   const { records, conflicts } = mergeSyncRecords(base,local,remote.records,choice);
-  if (conflicts.length && !choice) return { state:'conflict',account,conflicts,revision:remote.revision } as const;
-  const incoming = syncChanges(local,records);
+  const unresolved=new Set(choice?[]:conflicts);
+  if (!options.auto && unresolved.size) return { state:'conflict',account,conflicts,revision:remote.revision } as const;
+  // Do not upload or apply a disputed record. Keep its three-way base for explicit resolution.
+  for(const key of unresolved){
+    if(remote.records[key]===undefined)delete records[key];else records[key]=remote.records[key];
+  }
+  const incoming = syncChanges(local,records).filter(key=>!unresolved.has(key));
   const outgoing = syncChanges(remote.records,records);
   // Never apply against a server version which is known to have moved.
+  if(outgoing.length && syncChanges(local,await localWorkspace(api,storage)).length)return {state:'retry',account} as const;
   const confirmed = outgoing.length ? await transport.upload(account.id,{revision:remote.revision,records}) : remote;
   if (!confirmed) return { state:'retry',account } as const;
-  if (incoming.length && !options.apply) {
+  if (incoming.length && (!options.apply || options.canApply?.()===false)) {
     // Independent edits made offline can upload now. Keep the older base for
     // the incoming records until the user applies them to the open workspace.
     if (outgoing.length) {
@@ -87,10 +96,17 @@ export async function syncWorkspace(api: MarketApi, transport: SyncTransport, st
   }
   if (incoming.length) {
     const current = await localWorkspace(api,storage);
-    if (syncChanges(local,current).length) return { state:'retry',account } as const;
+    if (syncChanges(local,current).length || options.canApply?.()===false) return { state:'retry',account } as const;
     await applyWorkspace(api,storage,records,incoming);
   }
-  storage.setItem(checkpointKey,JSON.stringify({account:account.id,snapshot:confirmed} satisfies Checkpoint));
+  if(unresolved.size){
+    const applied=Object.assign(empty(),confirmed.records);
+    for(const key of unresolved){
+      if(base[key]===undefined)delete applied[key];else applied[key]=base[key];
+    }
+    storage.setItem(checkpointKey,JSON.stringify({account:account.id,snapshot:{revision:confirmed.revision,records:applied}} satisfies Checkpoint));
+    if(!incoming.length)return {state:'conflict',account,conflicts,revision:confirmed.revision} as const;
+  }else storage.setItem(checkpointKey,JSON.stringify({account:account.id,snapshot:confirmed} satisfies Checkpoint));
   return { state:'current',account,reload:incoming.length > 0 } as const;
 }
 

@@ -1,3 +1,5 @@
+import {tabTitle} from './tab-title.ts';
+import {firestoreSync} from './firestore-sync.mts';
 import { preferences, usePreferences } from './preferences.ts';
 import {chartRequests,spotPolling} from './chart-requests.ts';
 import {candleIndexAtOrAfter} from './drawing-magnet.mts';
@@ -37,6 +39,7 @@ import {
 } from './model.ts';
 
 import type { ChartPlatform } from './platform.ts';
+import { bindLocalData } from './local-data.ts';
 import { mountAccountSync } from './sync-ui.mts';
 import { appLanguage, appLocale, translateMarkup, translate as uiText, phrase as uiPhrase } from './i18n.ts';
 import { mountLanguageMenu } from './language-menu.mts';
@@ -339,7 +342,8 @@ const { drawings, setTreeIndicators } = mountDrawingWorkspace(chart, api, platfo
 });
 refreshTreeIndicators = () => setTreeIndicators(indicators.treeItems());
 refreshTreeIndicators();
-mountAccountSync(api,()=>drawings.whenIdle(),platform.accountSync);
+if(platform.accountId)bindLocalData(platform.accountId,api,()=>drawings.whenIdle());
+mountAccountSync(api,()=>drawings.whenIdle(),platform.accountId?firestoreSync(platform.accountId):platform.accountSync,platform.accountId);
 const paperOrders = mountPaperOrders(activeInstrument);
 
 function showOhlc(bar?: KLineData): void {
@@ -367,8 +371,37 @@ function inspectedIndex(data:readonly KLineData[]){
   return data[index]?.timestamp===inspectedTime?index:-1;
 }
 
+let titleBase:{market:Instrument;day:number;open:number}|undefined;
+let titleRequest='',nextTitleRequest=0;
+function refreshBrowserTitle(){
+  if(!webSession)return;
+  const market=activeInstrument(),day=dailySessionStart();
+  const cached=currentWatchQuote(market);
+  if(cached)titleBase={market,day,open:cached.price-cached.change};
+  if(lastBar && lastBar.timestamp===day)titleBase={market,day,open:lastBar.open};
+  if(lastBar && (titleBase?.market!==market||titleBase.day!==day)){
+    const bars=chart.getDataList();
+    for(let i=bars.length-1;i>=0&&bars[i].timestamp>=day;i--){
+      if(bars[i].timestamp===day){titleBase={market,day,open:bars[i].open};break}
+    }
+  }
+  const open=titleBase?.market===market&&titleBase.day===day?titleBase.open:undefined;
+  const title=tabTitle(symbol,source==='binance',price,lastBar?.close,open);
+  if(document.title!==title)document.title=title;
+  if(!lastBar||open||!remoteSource(source))return;
+  const key=market+':'+day;
+  if(titleRequest===key&&Date.now()<nextTitleRequest)return;
+  titleRequest=key;nextTitleRequest=Date.now()+60000;
+  void api.quotes([symbol],source).then(rows=>{
+    if(activeInstrument()!==market||dailySessionStart()!==day)return;
+    const q=rows.find(row=>row.symbol===symbol&&row.timestamp===day);
+    if(q){titleBase={market,day,open:q.price-q.change};refreshBrowserTitle()}
+  }).catch(()=>{});
+}
+
 function showQuote(bars: KLineData[]): void {
   lastBar = bars.at(-1);
+  refreshBrowserTitle();
   setPriceBadge(chart, activeInstrument(), historyQuotes ? undefined : lastBar);
   get('quote').textContent = lastBar ? price.format(lastBar.close) : '—';
   const change = get('quote-change');
@@ -1329,6 +1362,7 @@ async function readWatchQuotes() {
   if (quoteAgain) {backgroundDue=0;return;}
   const polled=[...byFeed.values()].reduce((total,list)=>total+list.length,0);
   const updated = counts.reduce((total, count) => total + count, 0);
+  refreshBrowserTitle();
   const available = [...requested].filter(instrument => currentWatchQuote(instrument)).length;
   watchStatus.hidden = updated === polled && available===requested.size;
   watchStatus.textContent = !available ? uiText('Котировки недоступны.')
@@ -1549,6 +1583,7 @@ tabs.start(loginMarket);
 if (webSession) {
   // Mobile browsers often suspend the page without dispatching beforeunload.
   const checkpoint = () => {
+    if(document.documentElement.hasAttribute("data-sync-reload"))return;
     try {
       rememberViewport();
       tabs?.sync(); // also captures inactive panels before serializing

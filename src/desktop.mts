@@ -11,6 +11,7 @@ import type { DesktopDrawingCloseApi } from './model.ts';
 
 type DesktopBridge = Omit<ChartPlatform, 'copyPrice' | 'drawingClose' | 'preferences'> & { drawingClose: DesktopDrawingCloseApi };
 declare global { interface Window extends DesktopBridge {
+  googleConfirmed():Promise<void>;
   googleFailed():Promise<void>;
   desktopGoogle(): Promise<string>;
   selectProfile(uid:string|null): Promise<boolean>;
@@ -58,7 +59,7 @@ async function openProfile(uid:string|null){
   const storage=uid?profileStorage(localStorage,uid):guestStorage(localStorage,separate);
   const login=!!uid && (sessionStorage.getItem('ts-login') || !storage.getItem('workspace-chart-tabs'));
   sessionStorage.removeItem('ts-login');
-  startChart({...platform,preferences:storage,accountSync:enabled?account:undefined},
+  startChart({...platform,accountId:uid||undefined,preferences:storage,accountSync:enabled?account:undefined},
     undefined,login?loginInstrument(storage):undefined);
   const {guest,profile}=createProfileMenu();
   document.querySelector('.tab-strip')!.prepend(guest,profile);

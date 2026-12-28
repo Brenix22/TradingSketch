@@ -1,8 +1,43 @@
+import {syncedPreference} from './sync-model.ts';
 import type {Preferences} from './preferences.ts';
 import {readList} from './watchlist-model.ts';
 
+
+function profilePrefix(uid:string){
+  if(!uid)throw Error('Missing account');
+  return 'ts.user.'+encodeURIComponent(uid)+':';
+}
+
+// Enumerate only the active account. Never expose the root keyspace to a sync transport.
+export function accountStorage(storage:Storage,uid:string){
+  const prefix=profilePrefix(uid);
+  const keys:string[]=[];
+  function refresh(){
+  keys.length=0;
+  for(let i=0;i<storage.length;i++){
+    const key=storage.key(i);
+    if(key?.startsWith(prefix))keys.push(key.slice(prefix.length));
+  }
+  }
+  refresh();
+  return {
+    accountId:uid,
+    get length(){refresh();return keys.length},
+    key:(i:number)=>keys[i]??null,
+    getItem:(key:string)=>storage.getItem(prefix+key),
+    setItem(key:string,value:string){
+      storage.setItem(prefix+key,value);
+      if(!keys.includes(key))keys.push(key);
+    },
+    removeItem(key:string){
+      storage.removeItem(prefix+key);
+      const i=keys.indexOf(key);if(i>=0)keys.splice(i,1);
+    }
+  };
+}
+
 export function profileStorage(storage:Preferences,uid:string):Preferences {
-  return scopedStorage(storage,'ts.user.'+encodeURIComponent(uid)+':');
+  return scopedStorage(storage,profilePrefix(uid));
 }
 
 export function guestStorage(storage:Preferences,separate=false):Preferences {
@@ -39,10 +74,15 @@ export function guestStorage(storage:Preferences,separate=false):Preferences {
 }
 
 function scopedStorage(storage:Preferences,prefix:string):Preferences {
+  function change(key:string,value:string|null){
+    if(storage.getItem(prefix+key)===value)return;
+    if(value===null)storage.removeItem(prefix+key);else storage.setItem(prefix+key,value);
+    if(typeof window!=='undefined' && prefix.startsWith('ts.user.') && syncedPreference(key))window.dispatchEvent(new Event('ts-workspace-change'));
+  }
   const scoped:Preferences={
     getItem:key=>storage.getItem(prefix+key),
-    setItem:(key,value)=>storage.setItem(prefix+key,value),
-    removeItem:key=>storage.removeItem(prefix+key)
+    setItem:(key,value)=>change(key,value),
+    removeItem:key=>change(key,null)
   };
   seed(scoped);
   if(!scoped.getItem('initialized')) scoped.setItem('initialized','1');

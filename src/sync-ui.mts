@@ -1,20 +1,24 @@
 import { translate as uiText, localizedMarkup as uiMarkup, phrase as uiPhrase } from './i18n.ts';
 import type { MarketApi } from './model.ts';
 import type { SyncTransport } from './sync-model.ts';
+import { accountStorage } from './web-profile.ts';
 import { syncWorkspace } from './sync-client.ts';
 
-export function mountAccountSync(api: MarketApi, drain: () => Promise<void>, transport?: SyncTransport & { createCode?(): Promise<string> }) {
+export function mountAccountSync(api: MarketApi, drain: () => Promise<void>, transport?: SyncTransport & { createCode?(): Promise<string> }, uid?:string) {
   if (!transport) return;
   const entry = document.createElement('button');
   entry.type = 'button';
   entry.id = 'workspace-account';
   entry.textContent = uiText('Аккаунт');
-  document.getElementById('chart-shortcuts-button')?.after(entry);
+  if(uid){
+    entry.hidden=true;
+    document.body.append(entry);
+  }else document.getElementById('chart-shortcuts-button')?.after(entry);
   const dialog = document.createElement('dialog');
   dialog.className = 'context-name-dialog';
   dialog.setAttribute('aria-labelledby','account-heading');
   dialog.innerHTML = uiMarkup(`
-    <h2 id="account-heading">Аккаунт TradingSketch</h2>
+    <h2 id="account-heading">TradingSketch</h2>
     <p role="status"></p>
     <label hidden>Код для ПК <input type="text" autocomplete="off" spellcheck="false" maxlength="64"></label>
     <div class="sync-actions"></div>
@@ -26,6 +30,24 @@ export function mountAccountSync(api: MarketApi, drain: () => Promise<void>, tra
   let busy = false;
   let reloadRequested = false;
   let lastCheck = '';
+  let timer=0, idleUntil=0,dirty=false;
+  const pointers=new Set<number>();
+  const canApply=()=>!document.hidden && !dialog.open && !pointers.size && Date.now()>=idleUntil &&
+    !document.querySelector('dialog[open],input:focus,textarea:focus,[contenteditable=true]:focus');
+  function schedule(delay=1600){
+    clearTimeout(timer);
+    timer=window.setTimeout(auto,delay);
+  }
+  function auto(){
+    if(!uid || reloadRequested || !navigator.onLine || ['unlinked','signed-out','different-account'].includes(lastCheck))return;
+    if(document.hidden&&!dirty)return;
+    if(busy||dialog.open){schedule(2000);return}
+    if(Date.now()<retryAfter){schedule(retryAfter-Date.now()+100);return}
+    dirty=false;
+    void check({apply:true,auto:true,canApply});
+  }
+  let retryAfter=0;
+  let failures=0;
   function status(message: string) {
     detail.textContent = message;
     entry.title = message;
@@ -43,13 +65,18 @@ export function mountAccountSync(api: MarketApi, drain: () => Promise<void>, tra
   }
 
   async function check(options: Parameters<typeof syncWorkspace>[3] = {apply:false}) {
-    if (busy) return;
+    if (busy || reloadRequested) return;
     busy = true;
     if (options.apply) dialog.querySelector<HTMLButtonElement>('[value=close]')!.disabled = true;
     try {
       await drain();
-      const result = await syncWorkspace(api,transport!,localStorage,options);
+      const result = await syncWorkspace(api,transport!,uid?accountStorage(localStorage,uid):localStorage,options);
+      failures=0;retryAfter=0;
       lastCheck = result.state;
+      if(uid){
+        document.getElementById('web-profile')?.toggleAttribute('data-sync-conflict',lastCheck==='conflict');
+        if(options.auto && (lastCheck==='incoming'||lastCheck==='retry'))schedule(5000);
+      }
       actions.replaceChildren();
       codeInput.parentElement!.hidden = true;
       switch (result.state) {
@@ -89,12 +116,13 @@ export function mountAccountSync(api: MarketApi, drain: () => Promise<void>, tra
           status(uiPhrase`${result.account.email} · Синхронизировано`);
           if (result.reload) {
             reloadRequested = true;
+            document.documentElement.setAttribute('data-sync-reload','');
             location.reload();
             return;
           }
           action(uiText('Синхронизировать сейчас'),()=>check());
       }
-      if (result.state !== 'signed-out') {
+      if (!uid && result.state !== 'signed-out') {
         if (transport!.createCode) action(uiText('Создать код для ПК'),async()=>{
           const code = await transport!.createCode!();
           status(uiPhrase`Одноразовый код для ПК: ${code}`);
@@ -102,8 +130,11 @@ export function mountAccountSync(api: MarketApi, drain: () => Promise<void>, tra
         action(uiText('Выйти'),async()=>{ await transport!.logout(); await check(); });
       }
     } catch {
+      if(options.auto)dirty=true;
+      retryAfter=Date.now()+Math.min(900000,90000*2**failures++);
       status(uiText('Синхронизация недоступна. Локальные правки сохранены. Повторим после восстановления связи.'));
-      if (!actions.childElementCount) action(uiText('Повторить'),()=>check());
+      actions.replaceChildren();
+      action(uiText('Повторить'),()=>check());
     } finally {
       busy = false;
       dialog.querySelector<HTMLButtonElement>('[value=close]')!.disabled = false;
@@ -112,10 +143,26 @@ export function mountAccountSync(api: MarketApi, drain: () => Promise<void>, tra
   dialog.addEventListener('cancel',event=>{ if (busy) event.preventDefault(); });
   dialog.querySelector<HTMLButtonElement>('[value=close]')!.onclick = ()=>dialog.close();
   entry.onclick = () => { dialog.showModal(); void check(); };
-  window.addEventListener('online',()=>{ if (lastCheck !== 'signed-out') void check(); });
+  if(uid){
+    window.addEventListener('ts-workspace-change',()=>{dirty=true;schedule()});
+    window.addEventListener('pointerdown',e=>{pointers.add(e.pointerId);idleUntil=Date.now()+2000},true);
+    for(const name of ['pointerup','pointercancel'] as const)window.addEventListener(name,e=>{pointers.delete(e.pointerId);idleUntil=Date.now()+2000},true);
+    for(const name of ['keydown','wheel'])window.addEventListener(name,()=>{idleUntil=Date.now()+2000},true);
+    window.addEventListener('blur',()=>pointers.clear());
+    window.addEventListener('focus',()=>schedule(500));
+    window.addEventListener('online',()=>schedule(1200));
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden){pointers.clear();if(dirty)auto()}
+      else schedule(400);
+    });
+    window.setInterval(()=>{if(!document.hidden&&!dialog.open)auto()},90000);
+    auto();
+    return;
+  }
+  window.addEventListener('online',()=>{ if (!dialog.open && Date.now()>=retryAfter && lastCheck==='current') void check(); });
   window.setInterval(()=>{
     // Keep an active dialog stable while the user is pairing or choosing conflict resolution.
-    if (!dialog.open && !reloadRequested && !['signed-out','different-account','unlinked'].includes(lastCheck)) void check();
+    if (Date.now()>=retryAfter && !document.hidden && navigator.onLine && !dialog.open && !reloadRequested && !['signed-out','different-account','unlinked'].includes(lastCheck)) void check();
   },15000);
   void check();
 }

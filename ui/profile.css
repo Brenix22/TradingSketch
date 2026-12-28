@@ -62,3 +62,35 @@ body .tab-strip #web-profile-menu:popover-open {
 }
 
 body #web-profile-menu #login-action.account-logout{display:flex;position:sticky;bottom:0;color:#ff454f;font-size:16px;gap:12px;min-height:44px;background:#414141;cursor:pointer}body #web-profile-menu #login-action.account-logout:hover{background:#562d32}
+
+#web-profile-menu .ts-identity{cursor:pointer}
+#web-profile-menu .ts-identity:hover{background:#ffffff18}
+.ts-identity:after{content:'›';margin-left:auto;font-size:22px}
+.ts-photo{width:100%;height:100%;border-radius:50%;object-fit:cover}
+#web-profile .ts-photo{width:28px;height:28px}
+#ts-settings{width:min(440px,95vw);max-height:90dvh;overflow:auto;background:#1d1e21;color:#eee;border:1px solid #494b51;border-radius:16px;padding:18px;box-shadow:0 12px 50px #0006;font:14px/1.4 'Segoe UI',sans-serif;box-sizing:border-box}
+#ts-settings::backdrop{background:#0007}
+#ts-settings header,#ts-settings nav{display:flex;align-items:center;justify-content:space-between;gap:4px}
+#ts-settings header{font-size:19px;margin-bottom:12px}
+#ts-settings button,#ts-settings input{box-sizing:border-box;min-height:40px;padding:8px 10px;border-radius:8px;color:inherit;font:inherit;background:#303238;border:1px solid transparent;cursor:pointer}
+#ts-settings input{display:block;width:100%;background:#141517;cursor:text;border-color:#494b51;margin-top:4px;font-size:16px}
+#ts-settings nav button{flex:1;background:none;padding:6px 3px;font-size:13px}
+#ts-settings button:hover,#ts-settings button[aria-pressed=true]{background:#45484d}
+#ts-settings section{display:grid;gap:10px;padding-top:16px;overflow-wrap:anywhere}
+#ts-settings p{margin:0;color:#c9cbd1}
+#ts-settings p[role=status]{color:#87dfc6;margin-top:12px}
+#ts-settings .primary{background:#79e0be;color:#121715;font-weight:600}
+#ts-settings .danger{color:#ff8189;background:#44242c}
+#ts-settings .ts-avatar{display:grid;place-items:center;width:60px;height:60px;border-radius:50%;background:#79e0be;color:#152019;font-size:24px;justify-self:center}
+#ts-settings[aria-busy=true] button{opacity:.6}
+
+#ts-settings input[hidden]{display:none}
+
+#ts-settings .data-summary{white-space:pre-line;line-height:1.75;font-variant-numeric:tabular-nums}
+@media(max-width:440px){#ts-settings nav{display:grid;grid-template-columns:1fr 1fr}}
+
+#web-profile-menu .ts-identity b{flex:0 0 24px;width:24px;max-width:24px;height:24px;overflow:hidden;grid-template:24px / 24px}
+#web-profile-menu .ts-identity .ts-photo{display:block;width:24px;height:24px;object-fit:cover}
+#ts-settings .ts-avatar{overflow:hidden;grid-template:60px / 60px}
+
+#web-profile[data-sync-conflict]{outline:2px solid #eea232;outline-offset:1px}

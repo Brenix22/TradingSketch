@@ -6,6 +6,7 @@ import type { SyncTransport } from './sync-model.ts';
 
 /** Host capabilities supplied once at startup. No transport details in chart modules. */
 export interface ChartPlatform {
+  readonly accountId?:string;
   readonly preferences?: Preferences;
   readonly accountSync?: SyncTransport & { createCode?(): Promise<string> };
   readonly market: MarketApi;

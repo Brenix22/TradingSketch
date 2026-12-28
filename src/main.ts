@@ -160,6 +160,7 @@ function startWindow() {
       reject(error);
     });
   }));
+  handle('auth:confirmed',()=>confirmLogin?.(true));
   handle('auth:failed',()=>confirmLogin?.(false));
   handle('auth:select',async(_event,uid:unknown)=>{
     if(selected || (uid!==null && (typeof uid!=='string'|| !uid || uid.length>128))) throw Error('Invalid profile');

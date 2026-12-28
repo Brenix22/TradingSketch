@@ -2,9 +2,19 @@
 
 **[Launch TradingSketch Web](https://tradingsketch.web.app)** · Desktop, tablet and phone · No installation required
 
+### Take your charts from desktop to phone
+
+Open the website on a computer, tablet or phone. The browser tab shows the active symbol, live price and daily change. Perpetual contracts use the .P suffix. You can follow a price while working in another tab.
+
+1. On the device with your drawings, sign in and open **Profile → Data**. Download a JSON copy for your records.
+2. Select **Cloud sync → Enable sync** and wait for **Synced**.
+3. Sign in with the same account on your other device and connect once there. If you want the first device's version of conflicting items, select **Keep cloud versions**.
+
+Drawings, templates, watchlists, favorites and chart settings sync automatically after setup. Offline edits stay local until the app reconnects. Reopen the app if you closed it before upload. Conflicting edits require a choice. Independent changes can still sync.
+
 **One symbol, two markets, separate drawings.** Line up Bitcoin spot and perpetual candles, mark a level on either chart and return to your saved workspace. Start with simulated data or follow public exchange feeds.
 
-[![Download TradingSketch for Windows x64](https://img.shields.io/badge/Download_Windows_x64-v0.4.2-116856?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.2/TradingSketch-0.4.2-Windows-x64.zip)
+[![Download TradingSketch for Windows x64](https://img.shields.io/badge/Download_Windows_x64-v0.4.20-116856?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.20/TradingSketch-0.4.20-Windows-x64.zip)
 
 [Latest release](https://github.com/Brenix22/TradingSketch/releases/latest) · [Quick start](#quick-start) · [Chart guide](docs/charts.md) · [What's new](CHANGELOG.md) · [Security](SECURITY.md)
 
@@ -21,17 +31,17 @@ Download the **Windows x64 ZIP**, extract the **entire folder** and open **Tradi
 New profiles start in **English**. Click **EN** in the title bar and select **Russian** to change languages. Your choice is saved locally.
 
 <details>
-<summary>Check the v0.4.2 download in PowerShell</summary>
+<summary>Check the v0.4.20 download in PowerShell</summary>
 
 Open PowerShell in the folder containing the ZIP and run
 
 ```powershell
-(Get-FileHash '.\TradingSketch-0.4.2-Windows-x64.zip' -Algorithm SHA256).Hash
+(Get-FileHash '.\TradingSketch-0.4.20-Windows-x64.zip' -Algorithm SHA256).Hash
 ```
 
-Expected SHA-256 from the [release](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.2)
+Expected SHA-256 from the [release](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.20)
 
-`f5d2ddffa4f4d6732da5e13e0658c6cef116114ec695e1376066ce5fbbce309f`
+`b81f8834a5b409a3f47d6ad86e9a50c6343111168e034350baf826a2cd7d1b85`
 
 Ignore letter case. If the values differ, stop and download the matching version again.
 
@@ -190,7 +200,7 @@ With Node.js 24 installed, run `npm ci` and `npm run start:web`, then open http:
 
 Local builds run as a guest by default. To enable sign-in, register your own Firebase web app, enable Google and email/password authentication, authorize your hostname and set these build environment variables: `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN` (your project.firebaseapp.com hostname), `FIREBASE_PROJECT_ID` and `FIREBASE_APP_ID`. These client values are visible in the resulting browser bundle. Never supply admin keys or private credentials.
 
-The Windows download and hosted website support Google and email sign-in. Watchlists and drawings stay local to each desktop profile or browser. Signing in does not migrate guest drawings. Browser alerts require an open tab. Cross-device workspace sync is not part of this release.
+Signing in does not migrate guest drawings. Browser alerts require an open tab. For self-hosted sync, create a default Firestore database and review [the owner-only rules](firestore.rules) before deploying them to your own project.
 
 ## License
 

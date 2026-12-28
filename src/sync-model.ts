@@ -16,7 +16,8 @@ const sharedPreferences = new Set([
   'named-workspaces-v1','workspace-chart-tabs','chart-appearance','chart-presets-v1',
   'drawing-templates-v1','drawing-favorites','drawing-snap','drawing-group-tools','watchlist-membership','watchlist-display',
   'watchlist-contracts','interval-favorites','interval-grid','analogue-study-library-v1',
-  'study-favorites','chart-indicators'
+  'study-favorites','chart-indicators','spot-market-selections','chart-type','show-ma-20',
+  'watch-sort-direction','watch-sort-field','workspace-viewports-v1','alert-sound','alert-volume'
 ]);
 const preferencePrefixes = ['object-tree:','drawing-default:','drawing-last:','indicator-default:','watchlist-flag-'];
 export function syncedPreference(key: string) {
