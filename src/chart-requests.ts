@@ -14,16 +14,30 @@ export function chartRequests(api:Pick<MarketDataApi,'bars'|'cancelLoads'>,slot:
     owner=new AbortController();
     void api.cancelLoads(slot).catch(()=>{});
   }
-  async function load(request:PageRequest,report?:(error:string)=>void):Promise<Page> {
+  async function load(request:PageRequest,report?:(error:string)=>void,maxRetries=Infinity):Promise<Page> {
     const {signal}=owner;
     for(let attempt=0;;attempt++) {
       const page=await api.bars(request,slot);
       signal.throwIfAborted();
-      if (page.bars.length || !page.error || !temporary(page.error)) return page;
+      if (page.bars.length || !page.error || !temporary(page.error) || attempt>=maxRetries) return page;
       report?.(page.error);
       await new Promise<void>((resolve,reject)=>{
-        const timer=setTimeout(()=>{signal.removeEventListener('abort',stop);resolve();},retryDelay(attempt));
-        function stop(){clearTimeout(timer);reject(signal.reason);}
+        const timer=setTimeout(wake,retryDelay(attempt));
+        function cleanup(){
+          clearTimeout(timer);
+          signal.removeEventListener('abort',stop);
+          if(typeof window!=='undefined'){
+            window.removeEventListener('online',wake);
+            document.removeEventListener('visibilitychange',visible);
+          }
+        }
+        function wake(){cleanup();resolve();}
+        function visible(){if(!document.hidden)wake();}
+        function stop(){cleanup();reject(signal.reason);}
+        if(typeof window!=='undefined' && !/429|418|rate limit|лимит запросов/i.test(page.error??'')){
+          window.addEventListener('online',wake);
+          document.addEventListener('visibilitychange',visible);
+        }
         signal.addEventListener('abort',stop,{once:true});
       });
     }

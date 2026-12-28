@@ -34,7 +34,8 @@ export type MarketRequest =
   | { op: 'drawing-instruments' };
 
 export type CsvSource = { size: number; text(): Promise<string> };
-export async function createMarketEngine(store: MarketRepository, publish: (event:LiveCandleEvent)=>void, transport:typeof fetch = fetch) {
+export async function createMarketEngine(store: MarketRepository, publish: (event:LiveCandleEvent)=>void, transport:typeof fetch = fetch, adaptiveHistory=false) {
+  let compactFuturesUntil=0;
   const client = requestQueue(transport);
   const background = client({priority:1});
   const recovery = client({priority:0});
@@ -268,7 +269,11 @@ export async function createMarketEngine(store: MarketRepository, publish: (even
         if (group) group.observed.set(bar.timestamp, { order: ++group.next, bar });
         send({ id, history, current: bar });
       },
-      status: (state, error) => send({ id, state, error })
+      status: (state, error) => {
+        // A disconnected socket must not override newer REST snapshots.
+        if(adaptiveHistory && state==='reconnecting') streamed.clear();
+        send({ id, state, error });
+      }
     });
     liveFeeds.set(key, { clients, stop });
     trimSnapshots(streamedCandles,liveFeeds,remoteRequests);
@@ -286,7 +291,8 @@ export async function createMarketEngine(store: MarketRepository, publish: (even
     const [source, symbol] = validatedSeries({ instrument, interval });
     if (before !== undefined && (!Number.isSafeInteger(before) || before <= 0)) throw new Error('Invalid history boundary.');
     if (isSpotSource(source)) return getSpotPage(get,source,symbol,candleCacheKey(instrument),interval,before);
-    const capacity = source === 'binance' ? composedLimit(remotePageSize,interval) : localPageSize;
+    const fullSize = source === 'binance' ? composedLimit(remotePageSize,interval) : localPageSize;
+    const capacity = source==='binance' && Date.now()<compactFuturesUntil ? Math.min(fullSize,200) : fullSize;
     if (source === 'demo') {
       // Deterministic Demo history needs only one series in memory. The first
       // page can render without writing a year's worth of candles to storage.
@@ -331,11 +337,16 @@ export async function createMarketEngine(store: MarketRepository, publish: (even
         return { bars: tail, more: mayHaveOlder(tail), earliest: start, error };
       } catch (failure) {
         error = (failure as Error).message;
+        // Keep the normal cursor for older pages. A smaller retry must not
+        // truncate cached history when the device is offline.
+        if(adaptiveHistory && /unreachable|HTTP 5\d\d/.test(error)) compactFuturesUntil=Date.now()+60000;
       }
     }
     // Another in-flight request may have refreshed the cache since we began waiting for the network.
     if (error) bars = await readCache();
-    const tail = (error ? contiguousTail(bars, interval, before) : cacheTail).slice(-capacity);
+    if(error && capacity<fullSize) bars=(await store.bars(candleKey,interval,fullSize+1,before))
+      .filter(bar=>bar.timestamp>=boundary && bucketStart(bar.timestamp,interval)===bar.timestamp);
+    const tail = (error ? contiguousTail(bars, interval, before) : cacheTail).slice(-fullSize);
     return {
       bars: tail, more: mayHaveOlder(tail),
       earliest: start, error

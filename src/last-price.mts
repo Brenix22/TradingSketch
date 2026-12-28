@@ -1,4 +1,5 @@
 import { marketLabel } from './localized-market.mts';
+import { chartTicker } from './tab-title.ts';
 import { registerOverlay, type Chart, type KLineData } from 'klinecharts';
 import { CHART_FONT } from './appearance.mts';
 import { quoteTextColor } from './chart-colors.mts';
@@ -59,7 +60,9 @@ export function setPriceBadge(chart: Chart, instrument: Instrument, bar?: KLineD
   }
   const [source,symbol] = instrumentParts(instrument);
   const view = { id: badge, name: badge, lock: true, points: [{ timestamp: bar.timestamp, value: bar.close }],
-    extendData: source === 'binance' ? symbol : `${symbol} · ${marketLabel(source)}` };
+    extendData: document.documentElement.hasAttribute('data-web')
+      ? chartTicker(symbol,source==='binance')
+      : source === 'binance' ? symbol : `${symbol} · ${marketLabel(source)}` };
   if (chart.getOverlays({ id: badge }).length) chart.overrideOverlay(view);
   else chart.createOverlay(view);
 }

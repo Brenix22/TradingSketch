@@ -56,6 +56,11 @@ const messages: Readonly<Record<string, string>> = {
 
 /** Translate service diagnostics at the presentation boundary, preserving tickers and CSV column names. */
 export function marketError(raw: string, language: AppLanguage = 'ru'): string {
+  const http=/^(Binance Spot|Binance Futures|Bybit Spot|OKX Spot)(?: returned|:) HTTP (\d{3})\b/.exec(raw);
+  if(http){
+    const denied=http[2]==='403'||http[2]==='451';
+    return http[1]+' · HTTP '+http[2]+(denied?(language==='ru'?' · Биржа отклонила запрос с этой сети.':' · The exchange denied this request from your network.'):'');
+  }
   return translateDiagnostic(russianMarketError(raw),language);
 }
 export const displayedMarketError = (raw:string) => marketError(raw,appLanguage);

@@ -526,6 +526,41 @@ async function loadPageAtAnchor(request: Series, latest: Page, anchor: number, n
   }
 }
 
+// A stream snapshot cannot replace a failed initial history request.
+let recoveryTimer:ReturnType<typeof setTimeout>|undefined;
+let fetchingHistory=false;
+function wakeHistory(){
+  if(fetchingHistory || recoveryTimer===undefined || document.hidden || !navigator.onLine) return;
+  clearTimeout(recoveryTimer);
+  recoveryTimer=undefined;
+  recoverWebHistory(generation,0,true);
+}
+if(document.documentElement.hasAttribute('data-web')){
+  window.addEventListener('online',wakeHistory);
+  document.addEventListener('visibilitychange',wakeHistory);
+}
+function recoverWebHistory(token:number,attempt=0,immediate=false) {
+  if(!webSession || !remoteSource(source) || token!==generation || recoveryTimer!==undefined) return;
+  const request={instrument:activeInstrument(),interval};
+  recoveryTimer=setTimeout(async()=>{
+    if(token!==generation) return;
+    if(chart.getDataList().length>2) { recoveryTimer=undefined; return; }
+    if(navigator.onLine && !document.hidden && !pendingInterval){
+      fetchingHistory=true;
+      const page=await api.bars(request,0).catch(()=>undefined);
+      if(token!==generation) return;
+      fetchingHistory=false;
+      if(!pendingInterval && page && page.bars.length>2 && chart.getDataList().length<=2){
+        transferredPage=page;
+        updateView('latest');
+        return;
+      }
+    }
+    recoveryTimer=undefined;
+    recoverWebHistory(token,attempt+1);
+  },immediate?0:Math.min(60000,2000*3**Math.min(attempt,4)));
+}
+
 chart.setDataLoader({
   async getBars({ type, timestamp, symbol: requestedSymbol, period, callback }) {
     if (requestedSymbol.ticker !== activeInstrument() || period !== periods[interval] || (type !== 'init' && !haveBars)) {
@@ -571,7 +606,7 @@ chart.setDataLoader({
       if (type==='init') transferredPage=undefined;
       const latest = prepared?.page ?? transferred ?? await mainLoads.load({ ...request, before: timestamp ?? undefined },error=>{
         if (token===generation) setStatusForPage(undefined,error);
-      });
+      },webSession && type==='init'?1:Infinity);
       if (token !== generation) return;
       let result = latest;
       let unavailable = false;
@@ -585,9 +620,15 @@ chart.setDataLoader({
       }
       if (type === 'init') {
         haveBars = result.bars.length > 0;
+        const retrying=webSession && remoteSource(source) && result.error && result.bars.length<=2 &&
+          !/HTTP (403|451|418|429)|лимит запросов|rate limit/i.test(result.error);
+        if(retrying) recoverWebHistory(token);
         showEmpty(haveBars ? undefined : source === 'import'
           ? (result.error ? marketError(result.error) : uiPhrase`Для ${symbol} импортируйте CSV с интервалом ${intervalLabel(interval)} или меньше.`) : uiText('Нет свечей. Проверьте источник данных или нажмите «К последней свече».'));
         setStatusForPage(result.earliest, result.error, haveBars);
+        if(retrying && !haveBars) showEmpty(SOURCE_LABELS[source]+(appLanguage==='ru'
+          ? ' · Не удалось получить историю. Повторяем подключение автоматически.'
+          : ' · History unavailable. Reconnecting automatically.'));
         liveError = Boolean(result.error);
         if (remoteSource(source)) {
           if (result.error) paperOrders.interrupt(request.instrument);
@@ -622,6 +663,7 @@ chart.setDataLoader({
       if (type === 'init') get('chart').classList.remove('loading');
       if (type === 'init') {
         liveError = true;
+        recoverWebHistory(token);
         if (remoteSource(source)) paperOrders.interrupt(request.instrument);
       }
       else {
@@ -640,18 +682,19 @@ chart.setDataLoader({
     let id = 0;
     const active = (candidate: number) => token === generation && candidate === id && id !== 0;
     const online = () => {
+      if(recoveryTimer!==undefined && chart.getDataList().length<=2) return;
       if (liveError || lastVerified === undefined || time.format(lastVerified) !== time.format(Date.now())) {
         liveError = false;
         setStatusForPage(earliest, undefined, true);
       } else lastVerified = Date.now();
     };
-    const update = (latest: KLineData, history: KLineData[]) => {
+    const update = (latest: KLineData, history: KLineData[], snapshot=false) => {
       const previous = quoteBars().at(-1);
       if (previous && latest.timestamp < previous.timestamp) return;
       const newQuote = !previous || latest.timestamp > previous.timestamp || latest.close !== previous.close;
-      const crossed = newQuote ? drawings.crossedLevels(request.instrument, previous?.close, latest.close) : [];
+      const crossed = !snapshot && newQuote ? drawings.crossedLevels(request.instrument, previous?.close, latest.close) : [];
       keepHistoricalAxisWidth();
-      online();
+      if(!snapshot) online();
       if (!haveBars) { haveBars = true; showEmpty(); }
       if (historyQuotes) {
         const cached = historyQuotes.at(historyQuotes.at(-1)?.timestamp === latest.timestamp ? -2 : -1);
@@ -675,6 +718,7 @@ chart.setDataLoader({
         }
       }
       showQuote(quoteBars());
+      if(snapshot) return; // A periodic snapshot cannot verify paper fills or crossings.
       if (crossed.length) {
         get('line-alert-message').textContent = symbol+uiText(' · пересечение: ')+crossed.map(d => d.name ??
           (d.kind === 'zone' ? d.anchors.map(anchor => price.format(anchor.value)).join('–') : price.format(d.anchors[0].value))).join(', ');
@@ -710,17 +754,38 @@ chart.setDataLoader({
       };
       return;
     }
+    let fallback:ReturnType<typeof spotPolling>|undefined;
+    function stopFallback(){fallback?.stop();fallback=undefined;}
+    function startFallback(){
+      if(!webSession || fallback) return;
+      const poller=spotPolling(async()=>{
+        if(document.hidden || !navigator.onLine || recoveryTimer!==undefined) return;
+        const rows=await api.refresh(request,0);
+        if(fallback!==poller || token!==generation) return;
+        const previous=quoteBars().at(-1);
+        const history=rows.filter(b=>!previous || b.timestamp>=previous.timestamp);
+        const latest=history.pop();
+        if(!latest || latest.timestamp!==bucketStart(Date.now(),request.interval)) throw Error('stale');
+        update(latest,history,true);
+        message((appLanguage==='ru'?'Резервное обновление · ':'Periodic updates · ')+time.format(Date.now()),'waiting');
+      },()=>{
+        if(fallback===poller && token===generation) message(appLanguage==='ru'?'Нет связи с биржей · повторяем подключение':'Exchange unavailable · retrying','error');
+      },true);
+      fallback=poller;
+    }
     const unlisten = api.onLive(event => {
       if (!active(event.id)) return;
       if ('state' in event) {
         if (event.state === 'reconnecting') {
+          startFallback();
           liveError = true;
           paperOrders.interrupt(request.instrument);
           setStatusForPage(earliest, event.error);
         }
-        if (event.state === 'online') { online(); paperOrders.verify(request.instrument); }
+        if (event.state === 'online') { stopFallback(); online(); paperOrders.verify(request.instrument); }
         return;
       }
+      stopFallback();
       update(event.current,event.history);
     });
     reconnectLive = () => {
@@ -734,6 +799,7 @@ chart.setDataLoader({
     };
     unsubscribeLive = () => {
       const stopped = id;
+      stopFallback();
       id = 0;
       unsubscribeLive = reconnectLive = undefined;
       unlisten();
@@ -772,6 +838,7 @@ function moveSavedViewport(distance: number): void {
 function captureViewport(): Viewport | undefined {
   if (!haveBars || (unrestoredViewport && savedViewport() === unrestoredViewport)) return;
   const bars = chart.getDataList();
+  if(webSession && remoteSource(source) && bars.length<=2) return;
   const { to } = chart.getVisibleRange();
   const anchor = bars[Math.min(to, bars.length) - 1]?.timestamp;
   if (anchor === undefined) return;
@@ -802,7 +869,10 @@ function restoreViewport(view: Viewport): void {
   const axis = priceAxis();
   restoreIndicatorRanges(chart,view.indicatorRanges);
   if (axis && view.priceRange) {
-    axis.setRange(view.priceRange);
+    const range=view.priceRange;
+    if(webSession && view.following && !bars.slice(-30).some(b=>b.high>=range.realFrom && b.low<=range.realTo))
+      axis.setAutoCalcTickFlag(true);
+    else axis.setRange(range);
   }
   if (view.priceRange || Object.keys(view.indicatorRanges ?? {}).length) chart.resize();
   const width = chart.getSize(pricePane, 'main')?.width;
@@ -924,6 +994,9 @@ function restoreIntervalAnchor(view: IntervalWindow): void {
 }
 
 function updateView(initialView?: IntervalWindow | 'latest', configureChart?: () => void): void {
+  fetchingHistory=false;
+  clearTimeout(recoveryTimer);
+  recoveryTimer=undefined;
   afterLatestLoad=undefined;
   mainLoads.cancel();
   generation += 1;
@@ -970,6 +1043,7 @@ function updateView(initialView?: IntervalWindow | 'latest', configureChart?: ()
   showEmpty();
   configureChart?.();
   const viewport = savedViewport();
+  if(webSession && !view?.priceRange) priceAxis()?.setAutoCalcTickFlag(true);
   const zoom = view?.zoom ?? (initialView === 'latest' ? undefined : viewport?.zoom);
   if (zoom !== undefined) chart.setBarSpace(zoom);
   const changedInstrument = chart.getSymbol()?.ticker !== activeInstrument() || chart.getSymbol()?.pricePrecision !== digits;

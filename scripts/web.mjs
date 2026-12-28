@@ -11,6 +11,7 @@ const html = await readFile('ui/index.html','utf8');
 const entry = '<script src="../dist/ui.js" defer></script>';
 if (!html.includes(entry)) throw Error('Missing desktop entry');
 const hosts = [
+  'https://api.binance.com','https://api.bytick.com',
   'https://fapi.binance.com','https://data-api.binance.vision','https://api.bybit.com','https://www.okx.com',
   'wss://fstream.binance.com','wss://data-stream.binance.vision','wss://stream.bybit.com',
   'wss://ws.okx.com','wss://ws-fapi.binance.com','wss://ws-api.binance.com'

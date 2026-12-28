@@ -83,18 +83,38 @@ export function mountChartWheel(chart: Chart, chartBody: HTMLElement, canNavigat
     zoomAxis(axis,1.12 ** Math.max(-3,Math.min(3,step)));
   }, { capture: true, passive: false });
 
-  // The chart library handles pan and pinch on the plot. A gesture that starts
-  // with both fingers on the same axis changes only that axis.
+  // KLineChart rejects pinch if the first finger has already moved. Own the
+  // two-finger move on web, leaving single-finger drag and touchend to the chart.
+  const web=document.documentElement.hasAttribute('data-web');
+  let plotPinch:{span:number; x:number; y:number}|undefined;
+  const distance=(t:TouchList)=>Math.max(8,Math.hypot(t[1].clientX-t[0].clientX,t[1].clientY-t[0].clientY));
   let pinch: { axis: ManualAxis; span: number } | undefined;
   const verticalSpan = (touches: TouchList) => Math.abs(touches[0].clientY - touches[1].clientY);
   chartBody.addEventListener('touchstart', event => {
-    if (pinch || event.touches.length !== 2 || !canNavigate() || interactionBlocked(event)) return;
+    if (event.touches.length !== 2 || !canNavigate() || interactionBlocked(event)) return;
+    const [a,b]=Array.from(event.touches);
+    if(!chartBody.contains(a.target as Node)||!chartBody.contains(b.target as Node)) return;
     const scale = scaleTarget(event.touches[0].target);
-    if (!scale || !chartBody.contains(scale) || scale !== scaleTarget(event.touches[1].target)) return;
+    if (!scale || scale !== scaleTarget(b.target)) {
+      if(web){
+        const rect=(chart.getDom(pricePane,'main')??chartBody).getBoundingClientRect();
+        plotPinch={span:distance(event.touches),x:Math.max(0,Math.min(rect.width,(a.clientX+b.clientX)/2-rect.left)),y:(a.clientY+b.clientY)/2-rect.top};
+      }
+      return;
+    }
     const axis = axisFor(scale);
     if (axis) pinch = { axis, span: Math.max(12,verticalSpan(event.touches)) };
   }, { capture: true, passive: true });
   chartBody.addEventListener('touchmove', event => {
+    if(plotPinch && event.touches.length===2){
+      if(event.cancelable) event.preventDefault();
+      event.stopPropagation();
+      const span=distance(event.touches);
+      if(canNavigate() && span!==plotPinch.span)
+        chart.zoomAtCoordinate(span/plotPinch.span,{x:plotPinch.x,y:plotPinch.y});
+      plotPinch.span=span;
+      return;
+    }
     if (!pinch) return;
     event.preventDefault();
     event.stopPropagation();
@@ -104,9 +124,9 @@ export function mountChartWheel(chart: Chart, chartBody: HTMLElement, canNavigat
     pinch.span = span;
   }, { capture: true, passive: false });
   chartBody.addEventListener('touchend', event => {
-    if (!event.touches.length) pinch = undefined;
+    if (event.touches.length<2) {pinch=undefined;plotPinch=undefined;}
   }, true);
-  chartBody.addEventListener('touchcancel', () => { pinch = undefined; }, true);
+  chartBody.addEventListener('touchcancel', () => { pinch = undefined; plotPinch=undefined; }, true);
   chartBody.addEventListener('wheel', event => {
     if (!event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || !canNavigate() || interactionBlocked(event)) return;
     const target = event.target;

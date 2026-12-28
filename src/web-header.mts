@@ -12,6 +12,9 @@ export function mountWebHeader(compact:()=>void) {
   const snapshot=byId('snapshot');
   const ru=appLanguage==='ru';
   const {guest,profile}=createProfileMenu(()=>screen.click());
+  profile.addEventListener('beforetoggle',()=>{
+    profile.style.setProperty('--profile-top',Math.round(guest.getBoundingClientRect().bottom+4)+'px');
+  });
   const type=header.querySelector('.chart-type-control')!;
   const glyph=document.createElementNS('http://www.w3.org/2000/svg','svg');
   glyph.setAttribute('viewBox','0 0 24 24');
@@ -71,7 +74,9 @@ export function mountWebHeader(compact:()=>void) {
     more.textContent=originalMore;
     if(!desktop.matches) {
       compact();
-      menu.prepend(guest,profile);
+      header.prepend(guest,profile);
+      const account=byId('workspace-account');
+      if(account) move(account,profile,profile.querySelector('.account-logout')?.previousElementSibling ?? null);
       return;
     }
     label.textContent=workspaceName;

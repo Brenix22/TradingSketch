@@ -1,5 +1,22 @@
 # TradingSketch changelog
 
+## [0.4.22](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.22)
+
+[Open TradingSketch Web](https://tradingsketch.web.app) · [Download Windows x64](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.22/TradingSketch-0.4.22-Windows-x64.zip) · [Source code](https://github.com/Brenix22/TradingSketch/tree/v0.4.22)
+
+### Mobile charts and connection recovery
+
+This release focuses on the web app. Open the link above in your phone’s browser to use the updated charts.
+
+- Start a two-finger pinch even after dragging the chart with one finger. Touch controls and form fields also reduce accidental page zoom.
+- Open the profile and sign-in menu directly from the mobile header.
+- See compact price labels such as **BTCUSDT.P** for perpetual futures and **BTCUSDT** for spot. The label follows the candle color.
+- Retry missing candle history after a connection failure or when returning to the browser. Avoid restoring an empty price range when following the latest candle.
+- Use alternate Binance Spot and Bybit Spot endpoints on network failures and smaller Binance Futures requests after timeouts.
+- Fall back to periodic price updates on the main web chart when the live stream disconnects. These snapshots do not trigger paper fills or crossing alerts.
+
+Network restrictions can still prevent an exchange from responding. TradingSketch keeps the selected exchange and market unchanged.
+
 ## [0.4.21](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.21)
 
 [Open TradingSketch Web](https://tradingsketch.web.app) · [Download Windows x64](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.21/TradingSketch-0.4.21-Windows-x64.zip) · [Source code](https://github.com/Brenix22/TradingSketch/tree/v0.4.21)
