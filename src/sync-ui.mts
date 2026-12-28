@@ -43,11 +43,15 @@ export function mountAccountSync(api: MarketApi, drain: () => Promise<void>, tra
     if(document.hidden&&!dirty)return;
     if(busy||dialog.open){schedule(2000);return}
     if(Date.now()<retryAfter){schedule(retryAfter-Date.now()+100);return}
+    // A pending download needs an idle editor, not another network poll.
+    // Local saves still upload while the user is editing.
+    if(lastCheck==='incoming' && !dirty && !canApply()){schedule(2000);return}
     dirty=false;
     void check({apply:true,auto:true,canApply});
   }
   let retryAfter=0;
   let failures=0;
+  let retries=0;
   function status(message: string) {
     detail.textContent = message;
     entry.title = message;
@@ -73,9 +77,16 @@ export function mountAccountSync(api: MarketApi, drain: () => Promise<void>, tra
       const result = await syncWorkspace(api,transport!,uid?accountStorage(localStorage,uid):localStorage,options);
       failures=0;retryAfter=0;
       lastCheck = result.state;
+      if(lastCheck!=='retry')retries=0;
       if(uid){
         document.getElementById('web-profile')?.toggleAttribute('data-sync-conflict',lastCheck==='conflict');
-        if(options.auto && (lastCheck==='incoming'||lastCheck==='retry'))schedule(5000);
+        if(options.auto && lastCheck==='incoming')schedule(2000);
+        if(options.auto && lastCheck==='retry'){
+          // A stale remote revision can persist. Cap retries at the regular poll rate.
+          const delay=Math.min(90000,5000*3**retries++);
+          retryAfter=Date.now()+delay;
+          schedule(delay);
+        }
       }
       actions.replaceChildren();
       codeInput.parentElement!.hidden = true;

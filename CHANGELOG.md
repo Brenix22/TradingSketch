@@ -1,5 +1,16 @@
 # TradingSketch changelog
 
+## [0.4.21](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.21)
+
+[Open TradingSketch Web](https://tradingsketch.web.app) · [Download Windows x64](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.21/TradingSketch-0.4.21-Windows-x64.zip) · [Source code](https://github.com/Brenix22/TradingSketch/tree/v0.4.21)
+
+### Sync and session reliability
+
+- Fixed a race that could bring back a drawing deleted during an upload when edits arrived from another device. Unrelated edits still merge.
+- Restored remote sign-out monitoring when a device starts offline and reconnects.
+- Fixed cleanup of pending session records during account deletion.
+- Reduced repeated Firestore reads while the chart editor is busy. Automatic retries now slow down when workspace versions keep differing.
+
 ## [0.4.20](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.20)
 
 [Open TradingSketch Web](https://tradingsketch.web.app) · [Download Windows x64](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.20/TradingSketch-0.4.20-Windows-x64.zip) · [Source code](https://github.com/Brenix22/TradingSketch/tree/v0.4.20)

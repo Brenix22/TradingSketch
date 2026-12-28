@@ -79,9 +79,10 @@ export async function syncWorkspace(api: MarketApi, transport: SyncTransport, st
   if(outgoing.length && syncChanges(local,await localWorkspace(api,storage)).length)return {state:'retry',account} as const;
   const confirmed = outgoing.length ? await transport.upload(account.id,{revision:remote.revision,records}) : remote;
   if (!confirmed) return { state:'retry',account } as const;
-  if (incoming.length && (!options.apply || options.canApply?.()===false)) {
-    // Independent edits made offline can upload now. Keep the older base for
-    // the incoming records until the user applies them to the open workspace.
+  if (incoming.length) {
+    // Record acknowledged writes before checking for concurrent local edits.
+    // A retry must compare a new deletion against the uploaded record, not
+    // the older base where that record never existed.
     if (outgoing.length) {
       const applied = Object.assign(empty(),base);
       for (const key of outgoing) {
@@ -92,9 +93,9 @@ export async function syncWorkspace(api: MarketApi, transport: SyncTransport, st
         account:account.id,snapshot:{revision:confirmed.revision,records:applied}
       } satisfies Checkpoint));
     }
-    return { state:'incoming',account,count:incoming.length } as const;
-  }
-  if (incoming.length) {
+    if (!options.apply || options.canApply?.()===false) {
+      return { state:'incoming',account,count:incoming.length } as const;
+    }
     const current = await localWorkspace(api,storage);
     if (syncChanges(local,current).length || options.canApply?.()===false) return { state:'retry',account } as const;
     await applyWorkspace(api,storage,records,incoming);

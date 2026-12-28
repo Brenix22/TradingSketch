@@ -51,6 +51,45 @@ function cloud() {
     setRace:()=>{race=true;}, version:()=>version};
 }
 
+test('a local deletion made during upload survives a concurrent incoming change',async()=>{
+  const a=device(), b=device(), server=cloud();
+  const sync=(client:typeof a)=>syncWorkspace(client.api,server.transport,client.storage,{apply:true,auto:true,connect:true});
+  a.rows.set('base',draw('base',1));
+  await sync(a);await sync(b);
+  b.rows.set('incoming',draw('incoming',2));await sync(b);
+  a.rows.set('temporary',draw('temporary',3));
+  const delayed:SyncTransport={...server.transport,async upload(account,change){
+    const saved=await server.transport.upload(account,change);
+    a.rows.delete('temporary');
+    return saved;
+  }};
+  assert.equal((await syncWorkspace(a.api,delayed,a.storage,{apply:true,auto:true})).state,'retry');
+  await sync(a);await sync(b);
+  assert.ok(a.rows.has('incoming'));
+  assert.equal(a.rows.has('temporary'),false);
+  assert.equal(b.rows.has('temporary'),false);
+});
+
+test('deletion versus edit stays unresolved across restarts while independent records merge',async()=>{
+  const a=device(), b=device(), server=cloud();
+  const sync=(client:typeof a)=>syncWorkspace(client.api,server.transport,client.storage,{apply:true,auto:true,connect:true});
+  a.rows.set('zone',draw('zone',100));
+  await sync(a);await sync(b);
+  a.rows.delete('zone');await sync(a);
+  b.rows.set('zone',draw('zone',110));
+  b.storage.setItem('drawing-templates-v1','["new"]');
+  const result=await sync(b);
+  assert.equal(result.state,'conflict');
+  assert.equal((await sync(b)).state,'conflict');
+  assert.equal(b.rows.get('zone')?.anchors[0].value,110);
+  await sync(a);
+  assert.equal(a.storage.getItem('drawing-templates-v1'),'["new"]');
+  assert.equal(a.rows.has('zone'),false);
+  await syncWorkspace(b.api,server.transport,b.storage,{apply:true,conflict:{revision:result.revision,side:'local'}});
+  await sync(a);
+  assert.equal(a.rows.get('zone')?.anchors[0].value,110);
+});
+
 test('synced devices keep independent edits, delete records and preserve local work offline', async () => {
   const a = device(), b = device(), server = cloud();
   const sync = (client:typeof a, apply = false, connect = false) => syncWorkspace(client.api,server.transport,client.storage,{apply,connect});
