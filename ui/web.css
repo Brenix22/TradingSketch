@@ -1,11 +1,57 @@
 .chart-type-control > svg {display:none}
+@media (pointer:coarse) {
+  .app-header .chart-toolbar .chart-history-actions {
+    display:flex; flex:none; border:0; gap:0; padding:0;
+  }
+  .app-header .chart-history-actions button { min-width:30px; width:30px; min-height:32px; padding:2px; }
+  .app-header .chart-history-actions svg { width:18px; height:18px; }
+  #chart-navigation button { width:28px; height:28px; min-width:0; min-height:0; padding:0; position:relative; }
+  #chart-navigation button::after { content:''; position:absolute; inset:-5px -3px; }
+  @media (max-width:380px) {
+    body .app-header .chart-toolbar { gap:1px; padding-inline:0; }
+    .app-header .chart-history-actions button { min-width:26px; width:26px; }
+    body .app-header #symbol-picker-button { max-width:calc(100vw - 245px); }
+  }
+}
+body { height:100dvh; }
+/* Browser windows have no native caption buttons to reserve space for. */
+.tab-strip { width:100%; padding-right:4px; }
+.app-header #symbol-picker-button { min-width:0; max-width:32vw; overflow:hidden; }
+.app-header #instrument-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.app-header #interval-picker-button { flex:none; }
+.app-header .intervals { overscroll-behavior-x:contain; }
+#chart, .panel-plot { overscroll-behavior:contain; }
+@media (min-width:1600px) {
+  .app-header .intervals { max-width:min(42vw,900px); }
+}
 @media (max-width:700px), (max-height:520px) and (max-width:1000px) {
+  .app-header #header-more { width:32px; min-width:32px; padding:0; font-size:14px; }
+  .app-header .chart-toolbar { min-width:0; padding-inline:3px; }
+  .app-header .interval-controls { min-width:0; overflow:hidden; }
+  .app-header .instrument { min-width:0; }
+  #header-menu:popover-open { inset:var(--web-menu-top,76px) 6px auto auto; max-height:calc(100dvh - var(--web-menu-top,76px) - 6px); overflow:auto; }
   .app-header .brand { display:none; }
   .app-header #web-profile {
     flex:0 0 32px; border:0; padding:0; border-radius:50%;
     background:#222; color:#f0f0f0;
   }
   body #web-profile-menu:popover-open { left:6px; top:var(--profile-top,48px); max-height:calc(100dvh - var(--profile-top,48px) - 8px); }
+}
+@media (min-width:511px) and (max-width:700px) {
+  .app-header .intervals { display:none; }
+  #interval-picker-button::before { content:attr(data-interval); margin-right:3px; color:var(--text); }
+}
+@media (max-width:420px) {
+  .chart-tab .tab-market { max-width:calc(100vw - 305px); overflow:hidden; text-overflow:ellipsis; }
+  .app-header .header-controls { gap:2px; }
+  .app-header .chart-toolbar #interval-picker-button { min-width:40px; padding-inline:2px; }
+  .chart-footer #backfill { font-size:10px; padding-inline:3px; }
+  .chart-footer { font-size:10px; }
+}
+@media (max-width:360px) {
+  .chart-tab .tab-market { display:none; }
+  body .app-header { gap:2px; padding-inline:3px; }
+  .app-header #symbol-picker-button { max-width:28vw; }
 }
 @media (any-pointer:coarse) {
   body :is(button, a, label, [role=button]) { touch-action:manipulation; }

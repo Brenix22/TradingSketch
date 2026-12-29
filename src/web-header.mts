@@ -8,6 +8,8 @@ export function mountWebHeader(compact:()=>void) {
   const workspace=byId('workspaces-button'), label=workspace.querySelector('span')!;
   const history=header.querySelector('.chart-history-actions')!;
   const bar=history.parentElement!;
+  const intervals=bar.querySelector('.interval-controls')!;
+  const touch=matchMedia('(pointer:coarse)');
   const options=header.querySelector('.chart-options')!;
   const snapshot=byId('snapshot');
   const ru=appLanguage==='ru';
@@ -48,7 +50,10 @@ export function mountWebHeader(compact:()=>void) {
   document.addEventListener('fullscreenchange',()=>screen.setAttribute('aria-pressed',String(!!document.fullscreenElement)));
   const desktop=matchMedia('(min-width: 600px) and (min-height: 521px), (min-width: 1001px)');
   const narrow=matchMedia('(max-width: 960px)');
-  const phone=matchMedia('(max-width: 510px)');
+  const phone=matchMedia('(max-width: 599px)');
+  menu.addEventListener('beforetoggle',()=>{
+    menu.style.setProperty('--web-menu-top',Math.round(header.getBoundingClientRect().bottom+3)+'px');
+  });
   const slots=new Map<Element,Comment>();
   function move(el:Element,parent:Element,before:Element|null=null) {
     if(!slots.has(el)){
@@ -74,6 +79,8 @@ export function mountWebHeader(compact:()=>void) {
     more.textContent=originalMore;
     if(!desktop.matches) {
       compact();
+      if(touch.matches) intervals.after(history);
+      more.textContent='•••';
       header.prepend(guest,profile);
       const account=byId('workspace-account');
       if(account) move(account,profile,profile.querySelector('.account-logout')?.previousElementSibling ?? null);
@@ -87,15 +94,15 @@ export function mountWebHeader(compact:()=>void) {
     for(const id of ['layout-button','layout-menu','workspaces-button']) move(byId(id),snapshot.parentElement!,snapshot);
     if(document.fullscreenEnabled) snapshot.after(screen);
     for(const id of ['latest','average','appearance','import']) move(byId(id),menu);
-    if(narrow.matches) {
+    if(touch.matches) intervals.after(history);
+    else if(narrow.matches) {
       move(history,menu,menu.firstElementChild);
-      move(options,menu,menu.firstElementChild);
     }
     const account=byId('workspace-account');
     header.prepend(guest,profile);
     if(account) move(account,profile,profile.querySelector('.account-logout')?.previousElementSibling ?? null);
     move(header.querySelector('.quote')!,menu,menu.firstElementChild);
   }
-  for(const query of [desktop,narrow,phone]) query.addEventListener('change',layout);
+  for(const query of [desktop,narrow,phone,touch]) query.addEventListener('change',layout);
   layout();
 }

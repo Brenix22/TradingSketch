@@ -4,6 +4,7 @@ import { ChartDrawings, drawingSeries } from './drawings.mts';
 import { mountDrawingSaves } from './drawing-save.mts';
 import { mountRuler } from './chart-ruler.mts';
 import { pricePane, pricePlotOffset, type DrawingSnap } from './drawing-magnet.mts';
+import { installDrawingTouch } from './drawing-touch.mts';
 import { DRAWING_TOOLS, drawingFigures, intersectsDrawing } from './drawing-tools.ts';
 import { addedDrawings, drawingGroups, isAddedDrawing, type DrawingGroup } from './drawing-catalog.ts';
 import { readGroupTools, toolGroup, toolSection } from './drawing-groups.ts';
@@ -574,6 +575,9 @@ export function mountDrawingWorkspace(
   function placePosition(press: PositionPress, point: { pageX: number; pageY: number }): void {
     drawings.placePositionTap(press.id,point.pageX,point.pageY);
     drawings.placeStepTap(press.id,point.pageX,point.pageY);
+  }
+  if (document.documentElement.hasAttribute('data-web')) {
+    installDrawingTouch(chart, drawings, () => activeTool === 'pointer' && !ruler.active);
   }
   document.addEventListener('touchstart', event => {
     positionTouch = undefined;

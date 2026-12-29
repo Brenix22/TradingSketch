@@ -40,6 +40,9 @@ function polygonArea(points: Coordinate[]): number {
   }, 0)) / 2;
 }
 
+const touchPlot = typeof matchMedia==='function' && document.documentElement.hasAttribute('data-web')
+  ? matchMedia('(pointer:coarse)') : undefined;
+
 function hitTest(figure: OverlayFigure, style: DrawingStyle, selected: boolean): HitTest | undefined {
   const ink = figure.styles as { style?: string; size?: number; borderSize?: number; color?: string } | undefined;
   const result = (rank: number, distance: number, area = Infinity): Target => ({ rank, distance, selected, area });
@@ -69,7 +72,7 @@ function hitTest(figure: OverlayFigure, style: DrawingStyle, selected: boolean):
   const hasFill = closed && ink?.style !== 'stroke' && (fillColor?.length === 9 ? !fillColor.endsWith('00') : style.fillOpacity > 0);
   const geometry: Geometry = { points, closed };
   const area = hasFill ? polygonArea(points) : Infinity;
-  const tolerance = Math.max(4, 2 + (ink?.borderSize ?? ink?.size ?? style.width) / 2);
+  const tolerance = Math.max(touchPlot?.matches ? 10 : 4, 2 + (ink?.borderSize ?? ink?.size ?? style.width) / 2);
   return point => {
     if (hasBorder) {
       const distance = pathDistance(point, geometry);

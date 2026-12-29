@@ -10,7 +10,7 @@ export function mountCompactHeader(headerLayout?: (compact: () => void) => void)
   const quote = header.querySelector('.quote')!;
   const instrument = header.querySelector('.instrument')!;
   const compact = matchMedia('(max-width: 1100px)');
-  const phone = matchMedia('(max-width: 510px)');
+  const phone = matchMedia(headerLayout ? '(max-width: 599px)' : '(max-width: 510px)');
   function layout() {
     menu.hidePopover();
     more.hidden = !compact.matches;

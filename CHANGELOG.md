@@ -1,5 +1,20 @@
 # TradingSketch changelog
 
+## [0.4.30](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.30)
+
+[Open TradingSketch Web](https://tradingsketch.web.app) · [Download Windows x64](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.30/TradingSketch-0.4.30-Windows-x64.zip) · [Source code](https://github.com/Brenix22/TradingSketch/tree/v0.4.30)
+
+### Smoother touch controls and drawing edits
+
+Open TradingSketch Web on a phone or tablet to use the new controls. No installation is required.
+
+- Swipe across an unselected drawing to pan the chart. Tap a drawing first to move it or resize it with the handles.
+- Grab lines and handles more easily. Releasing a drawing over the price scale or another pane now finishes the edit on the original chart.
+- Switch from a one-finger drag to a two-finger pinch without carrying the earlier swipe into the zoom. The chart follows the midpoint between your fingers.
+- Stop closer to the intended candle with shorter, gently decelerating swipes.
+- Find Undo and Redo beside the timeframe selector on touch screens. Smaller navigation buttons leave more of the chart visible.
+- Keep menus within compact browser windows and group rapid trackpad gestures into fewer chart history entries.
+
 ## [0.4.22](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.22)
 
 [Open TradingSketch Web](https://tradingsketch.web.app) · [Download Windows x64](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.22/TradingSketch-0.4.22-Windows-x64.zip) · [Source code](https://github.com/Brenix22/TradingSketch/tree/v0.4.22)

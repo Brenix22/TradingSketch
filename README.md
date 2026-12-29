@@ -14,7 +14,7 @@ Drawings, templates, watchlists, favorites and chart settings sync automatically
 
 **One symbol, two markets, separate drawings.** Line up Bitcoin spot and perpetual candles, mark a level on either chart and return to your saved workspace. Start with simulated data or follow public exchange feeds.
 
-[![Download TradingSketch for Windows x64](https://img.shields.io/badge/Download_Windows_x64-v0.4.22-116856?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.22/TradingSketch-0.4.22-Windows-x64.zip)
+[![Download TradingSketch for Windows x64](https://img.shields.io/badge/Download_Windows_x64-v0.4.30-116856?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.30/TradingSketch-0.4.30-Windows-x64.zip)
 
 [Latest release](https://github.com/Brenix22/TradingSketch/releases/latest) · [Quick start](#quick-start) · [Chart guide](docs/charts.md) · [What's new](CHANGELOG.md) · [Security](SECURITY.md)
 
@@ -31,17 +31,17 @@ Download the **Windows x64 ZIP**, extract the **entire folder** and open **Tradi
 New profiles start in **English**. Click **EN** in the title bar and select **Russian** to change languages. Your choice is saved locally.
 
 <details>
-<summary>Check the v0.4.22 download in PowerShell</summary>
+<summary>Check the v0.4.30 download in PowerShell</summary>
 
 Open PowerShell in the folder containing the ZIP and run
 
 ```powershell
-(Get-FileHash '.\TradingSketch-0.4.22-Windows-x64.zip' -Algorithm SHA256).Hash
+(Get-FileHash '.\TradingSketch-0.4.30-Windows-x64.zip' -Algorithm SHA256).Hash
 ```
 
-Expected SHA-256 from the [release](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.22)
+Expected SHA-256 from the [release](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.30)
 
-`6e2b7387cf0261740431d451d03d64c68055f269e143e9e40cdd0af71411dd41`
+`a6c7284ae1a1a91f131cf3aae3efc9190304c41bd342dded893a10ef6844f949`
 
 Ignore letter case. If the values differ, stop and download the matching version again.
 

@@ -955,22 +955,26 @@ window.addEventListener('blur',()=>{dragView=undefined;});
 
 let wheelGroup: {kind:string;time:number} | undefined;
 let finishWheel: ReturnType<typeof startViewChange>;
+let wheelTimer:ReturnType<typeof setTimeout>|undefined;
 function flushWheel() {
+  clearTimeout(wheelTimer);
   finishWheel?.();
   finishWheel=undefined;
 }
 window.addEventListener('wheel',event=>{
   if (!(event.target instanceof Element) || !chartHost.contains(event.target)) return;
-  flushWheel();
   const kind=event.target.closest<HTMLElement>('[data-indicator-scale]')?.dataset.indicatorScale ??
-    (event.target.closest('[data-price-scale]')?'price':event.shiftKey?'pan':'zoom');
+    (event.target.closest('[data-price-scale]')?'price':event.shiftKey || (webSession && Math.abs(event.deltaX)>Math.abs(event.deltaY))?'pan':'zoom');
   // Rendering a dense chart can delay delivery of the next wheel event.
   const time=event.timeStamp;
-  if (!wheelGroup || kind!==wheelGroup.kind || time-wheelGroup.time>320) wheelGroup={kind,time};
+  const newGesture=!wheelGroup || kind!==wheelGroup.kind || time-wheelGroup.time>320;
+  if (!webSession || newGesture) flushWheel();
+  if (!wheelGroup || newGesture) wheelGroup={kind,time};
   wheelGroup.time=time;
-  const finish=startViewChange(wheelGroup);
-  finishWheel=finish;
-  setTimeout(()=>{if(finishWheel===finish) flushWheel();},0);
+  // Keep the first viewport during a burst. Key and pointer actions flush it synchronously.
+  finishWheel??=startViewChange(wheelGroup);
+  clearTimeout(wheelTimer);
+  wheelTimer=setTimeout(flushWheel,webSession?100:0);
 },{capture:true, passive:true});
 for (const name of ['keydown','pointerdown'] as const) {
   window.addEventListener(name,()=>{flushWheel();wheelGroup=undefined;},true);
