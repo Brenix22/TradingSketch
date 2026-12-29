@@ -13,6 +13,6 @@ export function drawingRecord(drawing: Drawing): string {
     riskAmount: position.riskAmount, sizingMode: position.sizingMode, manualQuantity: position.manualQuantity,
     feePercent: position.feePercent
   };
-  return JSON.stringify({ id, kind, text, name, style: attributes, locked, hidden, crossingAlert: drawing.crossingAlert, layer: drawing.layer, position: settings, attachment,
+  return JSON.stringify({ id, kind, text, name, screen:drawing.screen, style: attributes, locked, hidden, crossingAlert: drawing.crossingAlert, layer: drawing.layer, position: settings, attachment,
       anchors: drawing.anchors.map(({ timestamp, value }) => ({ timestamp, value })) });
 }

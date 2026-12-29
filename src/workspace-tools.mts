@@ -333,7 +333,7 @@ export function mountDrawingWorkspace(
   setDrawingsHidden(false);
   visibility.addEventListener('click', () => setDrawingsHidden(!drawings.areDrawingsHidden));
 
-  function activateDrawing(kind: DrawingKind,attachment?:string): void {
+  function activateDrawing(kind: DrawingKind,attachment?:string,icon?:string): void {
     if (!canDraw()) return;
     if (drawings.areDrawingsHidden) setDrawingsHidden(false);
     const group = toolGroup(kind);
@@ -342,11 +342,39 @@ export function mountDrawingWorkspace(
       preferences.setItem('drawing-group-tools',JSON.stringify(lastTools));
       paintGroup(group);
     }
-    drawings.draw(kind,attachment);
+    drawings.draw(kind,attachment,icon);
   }
 
   function beginDrawing(kind: DrawingKind): void {
     if (!canDraw()) return;
+    if(kind==='chartIcon'){
+      const owner=instrument();
+      const dialog=document.createElement('dialog');
+      dialog.className='drawing-symbols';
+      const ru=document.documentElement.lang==='ru';
+      const title=document.createElement('strong');
+      title.textContent=ru?'Значки и эмодзи':'Icons and emoji';
+      dialog.setAttribute('aria-label',title.textContent);
+      const close=document.createElement('button');
+      close.textContent='×';
+      close.setAttribute('aria-label',ru?'Закрыть':'Close');
+      close.onclick=()=>dialog.close();
+      dialog.append(title,close);
+      const symbols='★ ✓ ✕ ! ? ⚠ ↗ ↘ ↑ ↓ ▲ ▼ ● ◆ ■ ✦ ⬆️ ⬇️ 🟢 🔴 🟡 🔵 🟣 🟠 🚀 🔥 🎯 ⚡ 💡 📌 ⏰ 🔔 🐂 🐻 💎 💰 🏆 📈 📉 👀 👍 👎 🛑 ✅ ❌ ⌛ 🟩 🟥';
+      for(const symbol of symbols.split(' ')){
+        const button=document.createElement('button');
+        button.textContent=symbol;
+        button.onclick=()=>{
+          dialog.close();
+          if(owner===instrument())activateDrawing(kind,undefined,symbol);
+        };
+        dialog.append(button);
+      }
+      dialog.onclose=()=>dialog.remove();
+      document.body.append(dialog);
+      dialog.showModal();
+      return;
+    }
     if (!isAttachmentDrawing(kind)) {
       activateDrawing(kind);
       return;

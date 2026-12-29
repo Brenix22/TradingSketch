@@ -414,6 +414,22 @@ export function drawingFigures(kind: DrawingKind, coordinates: readonly Point[],
   if (isPositionKind(kind)) return positionFigures(kind, coordinates, bounds, text, position);
   if (kind === 'zone') return coordinates.length >= 2 ? zoneFigures(coordinates[0],coordinates[1],bounds,text,style,editing) : [];
   const first = coordinates[0];
+  if(kind==='chartIcon' && first){
+    const size=Math.max(16,(style?.fontSize??12)*2);
+    return [
+      {type:'rect',attrs:{x:first.x-size/2,y:first.y-size/2,width:size,height:size},
+       styles:{style:'stroke_fill',color:'transparent',borderColor:selected?'#2962ff':'transparent',borderSize:1}},
+      {type:'text',attrs:{text:text||'★',x:first.x,y:first.y,align:'center',baseline:'middle'},
+       styles:{size,color:style?.stroke??'#2962ff',backgroundColor:'transparent',paddingLeft:0,paddingRight:0,paddingTop:0,paddingBottom:0}}
+    ];
+  }
+  if((kind==='anchoredText'||kind==='anchoredNote')&&first&&!editing){
+    const enabled=kind==='anchoredNote';
+    const appearance={...noteStyle,...style,note:{...noteSettings,background:enabled,border:enabled,...style?.note}};
+    const {width,height}=noteTextLayout(text||'…',appearance);
+    return noteFigures({x:Math.max(0,Math.min(first.x,bounds.width-width)),y:Math.max(0,Math.min(first.y,bounds.height-height))},
+      text||'…',appearance,selected);
+  }
   if (kind === 'note') return first && text && !editing ? noteFigures(first,text,style ?? noteStyle,selected) : [];
   if (kind === 'chartTable' && first) return tableFigures(first,text,style);
   const figures = isAddedDrawing(kind) ? extraDrawingFigures(kind, coordinates, bounds, style, anchors, series) : geometry(kind, coordinates, bounds, style, anchors);

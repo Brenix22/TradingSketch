@@ -42,6 +42,6 @@ export function toolSection(kind: DrawingKind): string | undefined {
   }
   if (toolGroup(kind) === 'shapes') {
     return ['marker','brush','highlighter'].includes(kind) ? 'Кисти' :
-      ['arrowUp','arrowDown','arrowMarker'].includes(kind) ? 'Стрелки' : 'Фигуры';
+      ['arrowUp','arrowDown','arrowLeft','arrowRight','arrowMarker'].includes(kind) ? 'Стрелки' : 'Фигуры';
   }
 }

@@ -11,6 +11,11 @@ export type DrawingGroup = keyof typeof drawingGroups;
 
 // Keep identifiers stable. They are stored in user drawings, templates and favorites.
 export const addedDrawings = {
+  arrowLeft: [1, 'Стрелка влево', 'Arrow left', 'shapes', 'M21 8H11V3L2 12l9 9v-5h10z'],
+  arrowRight: [1, 'Стрелка вправо', 'Arrow right', 'shapes', 'M3 8h10V3l9 9-9 9v-5H3z'],
+  anchoredText: [1, 'Закреплённый текст', 'Anchored text', 'notes', 'M3 7V4h15v3M10 4v15m-4 0h8M18 11v9m-4-4 4 4 4-4'],
+  anchoredNote: [1, 'Закреплённая заметка', 'Anchored note', 'notes', 'M3 3h18v13l-5 5H3zM8 8h8m-8 4h6M16 21v-5h5'],
+  chartIcon: [1, 'Значки и эмодзи', 'Icons and emoji', 'notes', 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M8 9h1m6 0h1M7 14q5 7 10 0'],
   ray: [2, 'Луч', 'Ray', 'lines', 'm3 20 18-16m-6 0h6v6'],
   extendedLine: [2, 'Продолженная линия', 'Extended line', 'lines', 'M2 21 22 3'],
   infoLine: [2, 'Информационная линия', 'Info line', 'lines', 'M3 19 21 5M3 5h9M3 9h6'],

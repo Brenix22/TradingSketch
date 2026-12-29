@@ -194,10 +194,13 @@ export function extraDrawingFigures(kind: AddedDrawing, points: readonly Point[]
     return figures?.length ? figures : b ? [line(a,b)] : [];
   }
   switch (kind) {
+    case 'arrowLeft': case 'arrowRight':
     case 'arrowUp': case 'arrowDown': {
       const direction = kind === 'arrowUp' ? 1 : -1;
       const shape = [[0,0],[8,9],[4,9],[4,17],[-4,17],[-4,9],[-8,9]]
-        .map(([x,y]) => ({ x: a.x + x, y: a.y + y * direction }));
+        .map(([x,y]) => kind==='arrowLeft'||kind==='arrowRight'
+          ? {x:a.x+(kind==='arrowLeft'?y:-y),y:a.y+x}
+          : { x: a.x + x, y: a.y + y * direction });
       return [polygon(...shape)];
     }
     case 'flagMarker': return [line(a, add(a,{x:0,y:-22}), add(a,{x:16,y:-22}), add(a,{x:12,y:-17}),

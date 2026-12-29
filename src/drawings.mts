@@ -1,3 +1,4 @@
+import { isScreenNote, isTextTool, screenPixel, screenPosition } from './screen-note.ts';
 import { registerOverlay, utils, type Chart, type KLineData, type OverlayCreate, type OverlayEvent, type OverlayFigure } from 'klinecharts';
 import { drawingAxisPrice, drawingFigures, positionBadgeColor, zoneGrips, zoneHandles, type PositionFigureOptions } from './drawing-tools.ts';
 import { drawingHitTargets } from './drawing-hits.mts';
@@ -49,12 +50,12 @@ const drawingGroup = 'analogue-drawings';
 const overlayName = (kind: DrawingKind) => `analogue-${kind}`;
 const positionEntryOverlay = 'analogue-position-touch-entry';
 const stepPreviewOverlay = 'analogue-step-touch-preview';
-registerOverlay<{kind:DrawingKind;style?:DrawingStyle;cursor?:number;position?:PositionFigureOptions}>({
+registerOverlay<{kind:DrawingKind;style?:DrawingStyle;text?:string;cursor?:number;position?:PositionFigureOptions}>({
   name:stepPreviewOverlay,totalStep:2,
   needDefaultPointFigure:false,needDefaultXAxisFigure:false,needDefaultYAxisFigure:false,
   createPointFigures:({overlay,coordinates,bounding})=>{
     const item = overlay.extendData;
-    const preview = item ? drawingFigures(item.kind,coordinates,bounding,'',item.position,item.style,false,false,
+    const preview = item ? drawingFigures(item.kind,coordinates,bounding,item.text??'',item.position,item.style,false,false,
       overlay.points as Anchor[]) : [];
     const cursor=item?.cursor===undefined?undefined:coordinates[item.cursor];
     if(cursor){
@@ -76,9 +77,9 @@ registerOverlay({
     styles: { style: 'stroke_fill', color: '#ffffff', borderColor: selectionBlue, borderSize: 1.5 }
   }))
 });
-type OverlayData = { text: string; selected: boolean; hovered: boolean; style: DrawingStyle; editing?: boolean; markerDuration?: number; attachment?:string;
+type OverlayData = { screen?:Drawing['screen']; origin?:Anchor; text: string; selected: boolean; hovered: boolean; style: DrawingStyle; editing?: boolean; markerDuration?: number; attachment?:string;
   position?: { settings: PositionSettings; spec: ReturnType<typeof positionSpec> } };
-type DrawingEdit = Partial<Pick<Drawing, 'kind' | 'name' | 'text' | 'anchors' | 'locked' | 'hidden' | 'position' | 'crossingAlert'>> & { style?: Partial<DrawingStyle> };
+type DrawingEdit = Partial<Pick<Drawing, 'screen' | 'kind' | 'name' | 'text' | 'anchors' | 'locked' | 'hidden' | 'position' | 'crossingAlert'>> & { style?: Partial<DrawingStyle> };
 type LayerMove = 'front' | 'back' | 'forward' | 'backward';
 type DrawingChange = DrawingEdit | ((drawing: Drawing) => DrawingEdit | undefined);
 type HistoryEntry = { id: string; before?: Drawing; after?: Drawing; styleChanged?: boolean };
@@ -156,9 +157,10 @@ for (const kind of TOOLS) {
     name: overlayName(kind),
     totalStep: isFreehand(kind) ? 2 : isPositionKind(kind) ? 2 : DRAWING_ANCHORS[kind] + 1,
     drawingMode: isFreehand(kind) ? 'continuous' : 'step',
-    needDefaultPointFigure: kind !== 'zone' && kind !== 'note' && !isFreehand(kind),
+    needDefaultPointFigure: kind !== 'zone' && !isTextTool(kind) && !isFreehand(kind),
     needDefaultXAxisFigure: false,
     createXAxisFigures({ overlay, coordinates, bounding, chart }) {
+      if(isScreenNote(kind))return [];
       if (!overlay.extendData?.selected || chart.getSize('candle_pane','main')?.height === 0) return [];
       const anchors = new Map<number, number>();
       markerPixelsForSingleCandle(chart, overlay, coordinates).forEach(({x}, index) => {
@@ -184,6 +186,7 @@ for (const kind of TOOLS) {
     },
     needDefaultYAxisFigure: false,
     createYAxisFigures({ overlay, coordinates, bounding, chart }) {
+      if(isScreenNote(kind))return [];
       if (isPositionKind(kind)) {
         if (!overlay.extendData?.position || overlay.extendData.style.labels === false || coordinates.length !== 4) return [];
         const width = chart.getSize(paneId,'main')?.width;
@@ -220,6 +223,14 @@ for (const kind of TOOLS) {
       if (overlay.currentStep === 1 && (kind === 'level' || kind === 'horizontalRay' || kind === 'verticalLine')) return [];
       coordinates = markerPixelsForSingleCandle(chart, overlay, coordinates);
       const data = overlay.extendData;
+      if(data?.screen && data.origin && coordinates[0]){
+        const pixels=chart.convertToPixel([data.origin],{paneId});
+        const origin=Array.isArray(pixels)?pixels[0]:pixels;
+        if(origin?.x!=null&&origin.y!=null){
+          const position=screenPosition(bounding,coordinates[0],{x:origin.x,y:origin.y},data.screen);
+          coordinates=[screenPixel(bounding,position)];
+        }else coordinates=[screenPixel(bounding,data.screen)];
+      }
       const position: PositionFigureOptions | undefined = data?.position && {
         ...data.position, style:data.style, anchors:readAnchors(chart,overlay.points),
         showDetails:data.selected || data.hovered,measureLabel:measurePositionLabel
@@ -246,7 +257,7 @@ for (const kind of TOOLS) {
         }
       }
       const added = isAddedDrawing(kind);
-      const figures: OverlayFigure[] = kind === 'note' ?
+      const figures: OverlayFigure[] = isTextTool(kind) ?
         drawingFigures(kind, coordinates, bounding, data?.style.labels === false ? '' : data?.text,
           undefined, data?.style, data?.editing, data?.selected)
         : isPositionKind(kind) && coordinates.length === 2
@@ -256,7 +267,7 @@ for (const kind of TOOLS) {
             position, data?.style, data?.editing, data?.selected, added || kind==='fibRetracement' || kind==='fibExtension' ? readAnchors(chart,overlay.points) : undefined,
             added && drawingUsesSeries(kind) ? drawingSeries(chart) : undefined), isPositionKind(kind), data?.style);
       const zoneDraft = kind === 'zone' && overlay.currentStep > 0;
-      if (kind !== 'note' && (data?.selected || data?.hovered || zoneDraft) && !overlay.lock) {
+      if (!isTextTool(kind) && (data?.selected || data?.hovered || zoneDraft) && !overlay.lock) {
         if (kind === 'zone' && coordinates.length === 2) {
           const handles = zoneHandles(coordinates[0], coordinates[1]);
           figures.push(...(zoneDraft ? handles.map(handle => ({ ...handle, ignoreEvent: true })) : handles));
@@ -441,7 +452,7 @@ export class ChartDrawings {
     });
   }
 
-  draw(kind: DrawingKind, attachment?: string): void {
+  draw(kind: DrawingKind, attachment?: string, icon?:string): void {
     if (!this.instrument || this.drawingsHidden || this.chart.getDataList().length === 0) return;
     if (!validAttachment(kind,attachment)) return;
     this.cancel();
@@ -451,7 +462,7 @@ export class ChartDrawings {
       this.markerArmed = kind;
       return;
     }
-    this.startDraft(kind,attachment);
+    this.startDraft(kind,attachment,icon);
   }
 
   startMarkerStroke(): void {
@@ -465,9 +476,10 @@ export class ChartDrawings {
     this.pending = undefined;
   }
 
-  private startDraft(kind: DrawingKind,attachment?:string): void {
+  private startDraft(kind: DrawingKind,attachment?:string,icon?:string): void {
     const id = crypto.randomUUID();
     const drawing = {...this.newDrawing(id,kind,[]),attachment};
+    if(kind==='chartIcon')drawing.text=icon||'★';
     if (kind === 'chartPublication' && attachment) drawing.text = publicationUrl(attachment)?.hostname ?? '';
     this.pending = drawing;
     if (this.chart.createOverlay(this.overlay(drawing)) === null) this.cancel();
@@ -502,7 +514,7 @@ export class ChartDrawings {
       points=this.positionPlacement(draft.kind,[anchor]);
       position={style,anchors:points,settings:draft.position??DEFAULT_POSITION_SETTINGS,spec:positionSpec(this.instrument!)};
     }
-    const shape={id:draft.id,points,extendData:{kind:draft.kind,style,cursor:fixed.length,position}};
+    const shape={id:draft.id,points,extendData:{kind:draft.kind,style,cursor:fixed.length,position,text:draft.kind==='chartIcon'?draft.text:''}};
     if(this.chart.getOverlays({id:draft.id}).length) this.chart.overrideOverlay(shape);
     else this.chart.createOverlay({...shape,name:stepPreviewOverlay,paneId,lock:true,styles:this.overlayStyles(draft)});
   }
@@ -519,7 +531,7 @@ export class ChartDrawings {
     this.notifyHistory();
     this.chart.removeOverlay({id:draft.id});
     // The inline note editor needs its own overlay before saving the text.
-    const note = draft.kind === 'note' && points.length === 1;
+    const note = isTextTool(draft.kind) && points.length === 1;
     if (note) this.chart.createOverlay(this.overlay({...draft,anchors:points}));
     void this.saveAnchors(draft,points,true,!note).catch(error=>this.report((error as Error).message));
   }
@@ -755,6 +767,10 @@ export class ChartDrawings {
   private get markerDuration(): number { return DURATIONS[this.options.interval?.() ?? '5m']; }
 
   drawingPixels(drawing: Drawing) {
+    if(drawing.screen && isScreenNote(drawing.kind)){
+      const size=this.chart.getSize(paneId,'main');
+      if(size)return [screenPixel(size,drawing.screen)];
+    }
     return isFreehand(drawing.kind) ? markerPixels(this.chart, drawing.anchors, this.markerDuration)
       : this.chart.convertToPixel(drawing.anchors, { paneId });
   }
@@ -834,7 +850,7 @@ export class ChartDrawings {
   async edit(): Promise<void> {
     const drawing = this.selectedId ? this.saved.get(this.selectedId) : undefined;
     const version = this.version;
-    if (drawing?.kind !== 'note') return;
+    if (!drawing || !isTextTool(drawing.kind)) return;
     const text = await this.openNote(drawing);
     if (text !== null && version === this.version) await this.update({ text }, drawing.id);
   }
@@ -1140,6 +1156,7 @@ export class ChartDrawings {
       : drawing.kind === 'note' ? noteStyle : isFreehand(drawing.kind) ? freehandStyle(drawing.kind) : {}),
       ...drawing.style, ...(draft ? { labels: true } : {}) };
     return { text: draft?.text ?? drawing.text, attachment:drawing.attachment, editing: Boolean(draft), selected: !previewInstrument && this.selectedIds.has(drawing.id),
+      ...(isScreenNote(drawing.kind)?{screen:drawing.screen,origin:drawing.anchors[0]}:{}),
       hovered: !previewInstrument && this.hoveredId === drawing.id, style,
       ...(isFreehand(drawing.kind) ? { markerDuration: previewInterval ? DURATIONS[previewInterval] : this.markerDuration } : {}),
       ...(isPositionKind(drawing.kind) && instrument ? {
@@ -1319,7 +1336,7 @@ export class ChartDrawings {
         if (selected) {
           this.pick(selected.id);
           if (this.openObject) this.openObject(selected);
-          else if (drawing.kind === 'note') void this.edit().catch(error => this.report((error as Error).message));
+          else if (isTextTool(drawing.kind)) void this.edit().catch(error => this.report((error as Error).message));
         }
         return true;
       },
@@ -1376,13 +1393,22 @@ export class ChartDrawings {
       if (fresh) this.chart.removeOverlay({ id: drawing.id });
       return;
     }
+    let screen=original?.screen;
+    if(isScreenNote(drawing.kind)){
+      const size=this.chart.getSize(paneId,'main');
+      const pixels=this.chart.convertToPixel([...anchors,...(original?.anchors??[])],{paneId});
+      const [next,old]=Array.isArray(pixels)?pixels:[pixels];
+      if(size?.width&&size.height&&next?.x!=null&&next.y!=null){
+        screen=screenPosition(size,{x:next.x,y:next.y},old?.x!=null&&old.y!=null?{x:old.x,y:old.y}:undefined,screen);
+      }
+    }
     if (!fresh) {
-      if (JSON.stringify(anchors) !== JSON.stringify(original?.anchors)) await this.update({ anchors }, drawing.id);
+      if (JSON.stringify(anchors) !== JSON.stringify(original?.anchors)) await this.update({ anchors,...(screen?{screen}:{}) }, drawing.id);
       return;
     }
     let text = drawing.text;
-    if (drawing.kind === 'note') {
-      const draft = { ...drawing, anchors };
+    if (isTextTool(drawing.kind)) {
+      const draft = { ...drawing, anchors,screen };
       this.chart.overrideOverlay({ id: drawing.id, extendData: {...this.overlayData(draft),selected:true,editing:true} });
       const value = await this.openNote(draft);
       if (version !== this.version) return;
@@ -1392,7 +1418,7 @@ export class ChartDrawings {
       }
       text = value;
     }
-    const completed = { ...drawing, anchors, text };
+    const completed = { ...drawing, anchors, text, ...(screen?{screen}:{}) };
     const hasOverlay = !replaceDraft || this.chart.createOverlay(this.overlay(completed)) !== null;
     await this.add(completed, hasOverlay);
   }

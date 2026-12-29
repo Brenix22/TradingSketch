@@ -1,3 +1,4 @@
+import { screenPixel } from './screen-note.ts';
 import { translate as uiText } from './i18n.ts';
 import type { Chart } from 'klinecharts';
 import { notePadding, noteTextLayout, noteWrapWidth } from './drawing-tools.ts';
@@ -19,7 +20,7 @@ export function mountChartTextEditor(chart: Chart, host: HTMLElement) {
     if (!draft) return;
     const points = chart.convertToPixel(draft.drawing.anchors, { paneId:'candle_pane' });
     const plot = chart.getDom('candle_pane','main')?.getBoundingClientRect();
-    const point = Array.isArray(points) ? points[0] : points;
+    const point = draft.drawing.screen && plot ? screenPixel(plot,draft.drawing.screen) : Array.isArray(points) ? points[0] : points;
     if (!plot || !point || point.x === undefined || point.y === undefined) return;
     const origin = content.getBoundingClientRect();
     const style = draft.drawing.style ?? noteStyle;

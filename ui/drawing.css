@@ -290,3 +290,12 @@
 .indicator-dialog[data-single=true] .indicator-row > label input[type=color] { width:42px; }
 .indicator-dialog[data-single=true] .indicator-row > button[type=submit] { grid-column:2; }
 @media (hover:none) { .pane-indicator-controls { opacity:1; pointer-events:auto; } }
+dialog.drawing-symbols[open] {
+  display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px;
+  width:min(340px,94vw); max-height:85dvh; overflow:auto;
+  padding:12px; border:1px solid #ffffff24; border-radius:14px;
+  color:#fafafa; background:#26272af5; box-shadow:0 10px 38px #0005;
+}
+.drawing-symbols strong {grid-column:span 5;align-self:center;padding-left:8px;font-size:16px}
+.drawing-symbols button {background:transparent;color:inherit;font-size:22px;border:0;border-radius:8px;height:44px;padding:0;cursor:pointer}
+.drawing-symbols button:is(:hover,:focus-visible) {background:#ffffff20}

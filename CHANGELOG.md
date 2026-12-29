@@ -1,5 +1,35 @@
 # TradingSketch changelog
 
+## [0.4.4](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.4)
+
+[Open TradingSketch Web](https://tradingsketch.web.app) · [Download Windows x64](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.4/TradingSketch-0.4.4-Windows-x64.zip) · [Source code](https://github.com/Brenix22/TradingSketch/tree/v0.4.4)
+
+### Five new drawing tools for Windows and web
+
+The drawing menu now includes 92 tools.
+
+- **Shapes and arrows** — place a left or right arrow with one click or tap to point at a candle.
+- **Annotations** — pin text or a note to the chart pane. The label stays in place as you scroll through price history.
+- **Icons and emoji** — choose from 48 symbols to mark a candle. Unlike pinned notes, these markers move with the chart.
+
+This release follows v0.4.32. The version number is lower, so use the direct download above to get this build.
+
+The Windows download continues to support Google and email sign-in. Enable cloud sync once per device to share your workspace with [TradingSketch Web](https://tradingsketch.web.app).
+
+### Windows download
+
+Extract the ZIP and run `TradingSketch.exe` from the extracted folder. Keep the accompanying files together.
+
+SHA-256 for `TradingSketch-0.4.4-Windows-x64.zip`
+
+```text
+1fb4f17a967642eabeff0fc2dc5b7ebd3390a1d41ed1dff9a1302cf16c102232
+```
+
+GitHub verifies the signed release commit and tag. The Windows executable has no Authenticode signature.
+
+[Full comparison with v0.4.32](https://github.com/Brenix22/TradingSketch/compare/v0.4.32...v0.4.4)
+
 ## [0.4.32](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.32)
 
 [Open TradingSketch Web](https://tradingsketch.web.app) · [Download Windows x64](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.32/TradingSketch-0.4.32-Windows-x64.zip) · [Source code](https://github.com/Brenix22/TradingSketch/tree/v0.4.32)

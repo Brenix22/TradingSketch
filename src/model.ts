@@ -188,6 +188,7 @@ export const DEFAULT_DRAWING_STYLE: Readonly<DrawingStyle> = {
   stroke: '#e5b37d', fill: '#d7a16a', textColor: '#f9d9b4', width: 1, dash: 'solid', fillOpacity: 14
 };
 export type Drawing = {
+  screen?: {x:number; y:number};
   id: string;
   kind: DrawingKind;
   anchors: Anchor[];

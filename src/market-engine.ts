@@ -394,6 +394,9 @@ export async function createMarketEngine(store: MarketRepository, publish: (even
   }
 
   function validateDrawing(drawing: Drawing, instrument: Instrument): void {
+    if (drawing?.screen !== undefined && (!drawing.screen ||
+        !['anchoredNote','anchoredText'].includes(drawing.kind) ||
+        ![drawing.screen.x,drawing.screen.y].every(n=>Number.isFinite(n)&&n>=0&&n<=1))) throw Error('Invalid screen position');
     if (!drawing || typeof drawing.id !== 'string' || drawing.id.length < 1 || drawing.id.length > 80
         || !TOOLS.includes(drawing.kind) || typeof drawing.text !== 'string' || !validAttachment(drawing.kind,drawing.attachment)
         || !Array.isArray(drawing.anchors) || drawing.anchors.length > DRAWING_ANCHORS[drawing.kind]
