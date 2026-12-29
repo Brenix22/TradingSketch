@@ -1,3 +1,4 @@
+import { openDialog, touchWeb } from './input-focus.mts';
 import { translate as uiText, localizedMarkup as uiMarkup } from './i18n.ts';
 import { preferences } from './preferences.ts';
 import { compileStudy, suggestions, type Settings } from './study.ts';
@@ -68,12 +69,12 @@ export function mountStudyEditor(apply:(study:StudyData,target?:string)=>string,
       modal.returnValue='';
       modal.querySelector('form')!.onsubmit=e=>{
         if((e.submitter as HTMLButtonElement)?.value==='Отмена')return;
-        if(!field.disabled&&!field.value.trim()){e.preventDefault();field.focus();}
+        if(!field.disabled&&!field.value.trim()){e.preventDefault();if (!touchWeb()) field.focus();}
       };
       field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();modal.querySelector<HTMLButtonElement>('button:last-child')!.click();}};
       modal.onclose=()=>resolve({choice:modal.returnValue,name:field.value.trim()});
-      modal.showModal();
-      if(name!==undefined)field.select();
+      openDialog(modal);
+    if(name!==undefined && !touchWeb()) field.select();
     });
   }
   let doc:DocumentData={id:'',source:initial,name:uiText('Мой индикатор')},dirty=false,target:string|undefined;
@@ -109,7 +110,7 @@ export function mountStudyEditor(apply:(study:StudyData,target?:string)=>string,
     loaded=true;doc=next;dirty=changed;target=id;
     input.value=doc.source;
     input.scrollTop=input.scrollLeft=0;
-    message();draw();draft();input.focus();
+    message();draw();draft();if (!touchWeb()) input.focus();
   }
   async function save(mode='save'){
     let name=doc.name;
@@ -128,7 +129,7 @@ export function mountStudyEditor(apply:(study:StudyData,target?:string)=>string,
       preferences.setItem(libraryKey,JSON.stringify([{...next,versions:versions.slice(0,20)},...list.filter(d=>d.id!==id)]));
     }catch{message(uiText('Недостаточно места для сохранения. Скопируйте код.'),true);return false;}
     if(mode==='copy')target=undefined;
-    doc=next;dirty=false;heading();draft();message(uiText('Сохранено на этом компьютере'));input.focus();
+    doc=next;dirty=false;heading();draft();message(uiText('Сохранено на этом компьютере'));if (!touchWeb()) input.focus();
     return true;
   }
   async function abandon(){
@@ -141,7 +142,7 @@ export function mountStudyEditor(apply:(study:StudyData,target?:string)=>string,
     dock.hidden=false;
     host.dataset.editor=placement;
     btn('fold').title=uiText('Свернуть');
-    input.focus();
+    if (!touchWeb()) input.focus();
   }
   async function open(next?:DocumentData,id?:string){
     popup.hidden=true;

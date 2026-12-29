@@ -1,3 +1,4 @@
+import { openDialog, touchWeb } from './input-focus.mts';
 import { SOURCE_LABELS } from './localized-market.mts';
 import { translate as uiText, localizedMarkup as uiMarkup, phrase as uiPhrase } from './i18n.ts';
 import { preferences } from './preferences.ts';
@@ -232,8 +233,8 @@ export function mountWatchlist(groups: Map<HTMLDetailsElement, HTMLButtonElement
     draft = structuredClone(saved);
     showDisplay(display);
     render();
-    dialog.showModal();
-    editor.querySelector('input')?.focus();
+    openDialog(dialog);
+    if (!touchWeb()) editor.querySelector('input')?.focus();
   });
   dialog.querySelector('#watchlist-reset')!.addEventListener('click', () => {
     draft = readList([], null);

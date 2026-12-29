@@ -13,7 +13,11 @@ type TouchChart = Chart & {
     touchStartEvent:Handler; touchMoveEvent:Handler; touchEndEvent:Handler;
     touchCancelEvent:Handler; longTapEvent:Handler; stopFlingScroll():void;
   };
-  getChartStore(): {getPressedOverlayInfo():{overlay:{id:string}|null}};
+  getChartStore(): {
+    getPressedOverlayInfo():{overlay:{id:string}|null};
+    setPressedOverlayInfo(info:{overlay:{id:string};paneId:string;figureType:'point';figureIndex:number;
+      figure:{type:'circle';key:string;attrs:object}}):void;
+  };
 };
 
 function shift(e:Finger,dx:number,dy:number):Finger {
@@ -25,17 +29,17 @@ function nearHandle(drawings:ChartDrawings, at:Coordinate) {
   if (!item || item.kind==='note' || isFreehand(item.kind) || drawings.isLocked(item)) return;
   const points=drawings.drawingPixels(item);
   if (!Array.isArray(points)) return;
-  let best=16, offset:Coordinate|undefined;
-  function consider(x?:number,y?:number) {
+  let best=16, offset:(Coordinate & {index?:number})|undefined;
+  function consider(x?:number,y?:number,index?:number) {
     if (x===undefined || y===undefined) return;
     const distance=Math.hypot(x-at.x,y-at.y);
-    if (distance<best) { best=distance; offset={x:x-at.x,y:y-at.y}; }
+    if (distance<best) { best=distance; offset={x:x-at.x,y:y-at.y,index}; }
   }
   if (item.kind==='zone' && points.length===2) {
     const [a,b]=points;
     const xs=[a.x,b.x,(a.x!+b.x!)/2], ys=[a.y,b.y,(a.y!+b.y!)/2];
     for (const [x,y] of zoneGrips) consider(xs[x],ys[y]);
-  } else for (const point of points) consider(point.x,point.y);
+  } else points.forEach((point,index)=>consider(point.x,point.y,index));
   return offset;
 }
 
@@ -53,13 +57,22 @@ export function installDrawingTouch(chart:Chart, drawings:ChartDrawings, browsin
     if (!at || !size) return start(e);
     events.stopFlingScroll();
     const selected=drawings.selection?.id;
-    const offset=nearHandle(drawings,at) ?? {x:0,y:0};
+    const handle=nearHandle(drawings,at);
+    const offset=handle ?? {x:0,y:0};
     // Lock just for the press hit test. A subsequent tap still selects the drawing.
     const idle=chart.getOverlays({groupId:'analogue-drawings'}).filter(o=>!o.lock && o.id!==selected);
     for (const item of idle) item.lock=true;
     try {
       const result=start(shift(e,offset.x,offset.y));
-      if (selected && runtime.getChartStore().getPressedOverlayInfo().overlay?.id===selected) {
+      const store=runtime.getChartStore();
+      const pressed=store.getPressedOverlayInfo().overlay;
+      if (selected && pressed?.id===selected) {
+        // A figure placed by tapping is selected by the app before the library
+        // has a click selection. Its visible anchor can otherwise drag the body.
+        if (handle?.index!==undefined) {
+          store.setPressedOverlayInfo({overlay:pressed,paneId:pricePane,figureType:'point',
+            figureIndex:handle.index,figure:{type:'circle',key:'point_'+handle.index,attrs:{}}});
+        }
         drag={offset,left:e.x-at.x,top:e.y-at.y,width:size.width,height:size.height};
       }
       return result;

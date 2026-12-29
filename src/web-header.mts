@@ -10,6 +10,17 @@ export function mountWebHeader(compact:()=>void) {
   const bar=history.parentElement!;
   const intervals=bar.querySelector('.interval-controls')!;
   const touch=matchMedia('(pointer:coarse)');
+  const viewport=window.visualViewport;
+  if (viewport) {
+    const fitDialogs=()=>{
+      const style=document.documentElement.style;
+      if (viewport.scale===1 && viewport.height<window.innerHeight-60) {
+        style.setProperty('--usable-height',viewport.height+'px');
+      } else style.removeProperty('--usable-height');
+    };
+    viewport.addEventListener('resize',fitDialogs);
+    fitDialogs();
+  }
   const options=header.querySelector('.chart-options')!;
   const snapshot=byId('snapshot');
   const ru=appLanguage==='ru';

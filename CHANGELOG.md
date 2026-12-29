@@ -1,5 +1,39 @@
 # TradingSketch changelog
 
+## [0.4.32](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.32)
+
+[Open TradingSketch Web](https://tradingsketch.web.app) · [Download Windows x64](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.32/TradingSketch-0.4.32-Windows-x64.zip) · [Source code](https://github.com/Brenix22/TradingSketch/tree/v0.4.32)
+
+### Faster charts and smoother touch controls
+
+**Windows and web**
+
+- Restore saved drawings in a single batch when opening a chart.
+- Reuse Structure Mapper results when highs, lows and the candle confirmation boundary are unchanged. Changes to historical highs and lows still trigger a recalculation.
+- Group indicator readout updates by animation frame and reduce unnecessary price label redraws.
+
+**Web and touch screens**
+
+- Load cached candles in batches, with a fallback for older browsers.
+- Keep a drag on the scale or chart where it started, even when your finger crosses the edge. Adjust RSI and other indicator scales more consistently.
+- Preview drawings as you place points. Opening alerts and other dialogs no longer automatically brings up the touch keyboard.
+
+The Windows download continues to support Google and email sign-in. Enable cloud sync once per device to share your workspace with [TradingSketch Web](https://tradingsketch.web.app).
+
+### Windows download
+
+Extract the ZIP and run `TradingSketch.exe` from the extracted folder. Keep the accompanying files together.
+
+SHA-256 for `TradingSketch-0.4.32-Windows-x64.zip`
+
+```text
+6d62f3cf2cd00f373f09c28874d27508851656bfc351a370225069cc6e58df7a
+```
+
+GitHub verifies the signed release commit and tag. The Windows executable has no Authenticode signature.
+
+[Full comparison with v0.4.31](https://github.com/Brenix22/TradingSketch/compare/v0.4.31...v0.4.32)
+
 ## [0.4.31](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.31)
 
 [Open TradingSketch Web](https://tradingsketch.web.app) · [Download Windows x64](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.31/TradingSketch-0.4.31-Windows-x64.zip) · [Source code](https://github.com/Brenix22/TradingSketch/tree/v0.4.31)

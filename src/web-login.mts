@@ -1,3 +1,4 @@
+import { openDialog, touchWeb } from './input-focus.mts';
 import {bindProfile,authMessage,logout} from './user-profile.mts';
 import {initializeApp} from 'firebase/app';
 import {initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,browserPopupRedirectResolver,
@@ -75,7 +76,7 @@ function showLogin(auth:import("firebase/auth").Auth){
     el('login-title').textContent=el('login-submit').textContent=create?signup:login;
     dialog.querySelector('footer span')!.textContent=create?t('Already registered?','Уже есть аккаунт?'):t('No account yet?','Нет аккаунта?');
     el('login-switch').textContent=create?login:signup;
-    if(edit) email.focus();
+    if(edit && !touchWeb()) email.focus();
   }
   async function run(action:()=>Promise<unknown>){
     if(busy)return;
@@ -122,7 +123,7 @@ function showLogin(auth:import("firebase/auth").Auth){
     });
   };
   display(false);
-  dialog.showModal();
+  openDialog(dialog);
 }
 
 export function createProfileMenu(fullscreen?:()=>void){
@@ -177,7 +178,7 @@ export function createProfileMenu(fullscreen?:()=>void){
     const notice=document.createElement('dialog');
     notice.textContent=t('Session ended. Please sign in again. ','Сеанс завершён. Войдите заново. ');
     const ok=document.createElement('button');ok.textContent='OK';ok.onclick=()=>notice.close();notice.append(ok);
-    document.body.append(notice);notice.onclose=()=>notice.remove();notice.showModal();
+    document.body.append(notice);notice.onclose=()=>notice.remove();openDialog(notice);
   }
   return {guest,profile};
 }

@@ -14,6 +14,61 @@
   }
 }
 body { height:100dvh; }
+@media (max-width:599px), (pointer:coarse) {
+  body dialog[open]:is(#appearance-dialog,#object-dialog,#indicators-dialog,#watchlist-dialog,#alert-editor,#quick-picker,#workspaces-dialog,#language-settings) {
+    --gutter:clamp(10px,3vw,18px);
+    max-width:calc(100vw - 16px);
+    max-height:calc(var(--usable-height,100dvh) - 16px);
+    overscroll-behavior:contain;
+  }
+  body dialog[open]:is(#appearance-dialog,#object-dialog,#indicators-dialog,#alert-editor,#watchlist-dialog) form {
+    max-height:min(820px,calc(var(--usable-height,100dvh) - 16px));
+    min-width:0;
+  }
+  body dialog :is(.appearance-tabs,.inspector-tabs,.iv-tabs) {
+    overflow-x:auto;
+    overscroll-behavior-x:contain;
+    scrollbar-width:none;
+  }
+  body dialog :is(.appearance-body,.inspector-scroll,.iv-body,.settings-scroll) {
+    overscroll-behavior:contain;
+    scroll-padding-block:12px;
+  }
+  body #header-menu:popover-open { max-width:calc(100vw - 16px); overscroll-behavior:contain; }
+  body #header-menu :is(button,select), body #header-menu .chart-options button { min-height:40px; }
+  body #header-menu .chart-options { gap:5px; }
+  body :is(.analogue-context-menu,.drawing-template-menu,#object-more-menu,#layout-menu,#snapshot-menu,#drawing-options-menu):popover-open {
+    max-width:calc(100vw - 16px);
+    max-height:calc(var(--usable-height,100dvh) - 16px);
+    overflow:auto;
+    overscroll-behavior:contain;
+  }
+  body :is(.analogue-context-menu,.drawing-template-menu,#object-more-menu,#snapshot-menu):popover-open button {
+    min-height:38px;
+  }
+  body dialog[open]:is(#appearance-dialog,#object-dialog,#indicators-dialog,#alert-editor) :is(.dialog-actions,.appearance-footer,.iv-footer) button {
+    min-height:38px;
+  }
+}
+@media (max-width:480px) {
+  body dialog[open]:is(#appearance-dialog,#object-dialog,#indicators-dialog) [role=tablist]:is(.appearance-tabs,.inspector-tabs,.iv-tabs) {
+    gap:8px;
+    flex-wrap:nowrap;
+  }
+  body dialog[open]:is(#appearance-dialog,#object-dialog,#indicators-dialog) [role=tablist]:is(.appearance-tabs,.inspector-tabs,.iv-tabs) button[role=tab] {
+    flex:1 1 auto;
+    min-width:min-content;
+    font-size:13px;
+    min-height:36px;
+    white-space:normal;
+    line-height:16px;
+    padding-block:4px 8px;
+  }
+  body #object-dialog[open] .dialog-actions { flex-wrap:wrap; gap:5px; }
+  body #object-dialog .dialog-actions button { padding-inline:8px; }
+  body #object-dialog .zone-middle-row { grid-template-columns:minmax(84px,1fr) 32px 58px minmax(75px,100px); gap:5px; }
+  body #object-dialog .zone-middle-row select { font-size:13px !important; }
+}
 /* Browser windows have no native caption buttons to reserve space for. */
 .tab-strip { width:100%; padding-right:4px; }
 .app-header #symbol-picker-button { min-width:0; max-width:32vw; overflow:hidden; }

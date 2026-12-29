@@ -1,3 +1,4 @@
+import { openDialog, touchWeb } from './input-focus.mts';
 import { phrase as uiPhrase, translate as uiText } from './i18n.ts';
 import { preferences } from './preferences.ts';
 import { normalizeTabLayout, type mountChartTabs, type TabLayout } from './chart-tabs.mts';
@@ -67,7 +68,7 @@ export function mountNamedWorkspaces(tabs: Pick<ReturnType<typeof mountChartTabs
     render();
     input.value = '';
     report();
-    dialog.showModal();
+    openDialog(dialog);
   });
 
   input.addEventListener('input', () => report());
@@ -76,13 +77,13 @@ export function mountNamedWorkspaces(tabs: Pick<ReturnType<typeof mountChartTabs
     const name = input.value.trim();
     if (!name) {
       report(uiText('Введите название пространства.'));
-      input.focus();
+      if (!touchWeb()) input.focus();
       return;
     }
     const workspaces = readWorkspaces();
     if ([...workspaces.keys()].some(current => nameKey(current) === nameKey(name))) {
       report(uiText('Это название уже занято. Введите другое.'));
-      input.select();
+      if (!touchWeb()) input.select();
       return;
     }
     try {
@@ -92,7 +93,7 @@ export function mountNamedWorkspaces(tabs: Pick<ReturnType<typeof mountChartTabs
       render();
       input.value = '';
       report(uiPhrase`Пространство «${name}» сохранено.`);
-      input.focus();
+      if (!touchWeb()) input.focus();
     } catch {
       report(uiText('Не удалось сохранить пространство. Текущие вкладки открыты.'));
     }

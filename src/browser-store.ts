@@ -109,17 +109,34 @@ export class BrowserStore implements MarketRepository {
   bars(key:CandleKey, interval:Interval, limit?:number, before=Number.MAX_SAFE_INTEGER):Promise<Bar[]> {
     const range = IDBKeyRange.bound([key,interval],[key,interval,before],false,true);
     if (limit === undefined) return this.read('bars',s=>s.getAll(range));
+    if (!(limit > 0)) return Promise.resolve([]);
+    if (limit > 0xffffffff) return this.read('bars',s=>s.getAll(range));
+    const count=Math.ceil(limit);
+    // Browsers with the new bulk retrieval API also accept directional getAll.
+    if (typeof IDBObjectStore!=='undefined' && 'getAllRecords' in IDBObjectStore.prototype) {
+      const options={query:range,count,direction:'prev'};
+      return this.read<Bar[]>('bars',store=>store.getAll(options as unknown as IDBKeyRange))
+        .then(rows=>rows.reverse());
+    }
+    // Older engines: skip to the first requested key, then read the range
+    // in chronological order without one JS callback per candle.
     return new Promise((resolve,reject) => {
       const tx = this.db.transaction('bars');
-      const rows:Bar[] = [];
-      const request = tx.objectStore('bars').openCursor(range,'prev');
+      const store = tx.objectStore('bars');
+      let rows:IDBRequest<Bar[]>|undefined;
+      const request = store.openKeyCursor(range,'prev');
+      let advanced = false;
       request.onsuccess = () => {
         const c = request.result;
-        if (!c || rows.length >= limit) return;
-        rows.push(c.value);
-        if (rows.length < limit) c.continue();
+        if (!c && !advanced) return;
+        if (c && !advanced && count > 1) {
+          advanced = true;
+          c.advance(count-1);
+          return;
+        }
+        rows = store.getAll(c ? IDBKeyRange.bound(c.key,range.upper,false,true) : range);
       };
-      tx.oncomplete = () => resolve(rows.reverse());
+      tx.oncomplete = () => resolve(rows?.result ?? []);
       tx.onabort = () => reject(tx.error);
     });
   }

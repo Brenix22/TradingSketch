@@ -1,6 +1,38 @@
 import type { AxisRange, Chart, YAxis } from 'klinecharts';
 
 const pricePane = 'candle_pane';
+type TouchPoint = {x:number;y:number;pageY:number;isTouch:boolean};
+type ChartHit = {widget:{getName():string}|null;pane:unknown};
+type TouchRouter = {
+  _findWidgetByEvent(e:TouchPoint):ChartHit;
+  touchStartEvent(e:TouchPoint):boolean;
+  touchMoveEvent(e:TouchPoint):boolean;
+  touchEndEvent(e:TouchPoint):boolean;
+  touchCancelEvent(e:TouchPoint):boolean;
+};
+
+// Keep the initial pane/axis for the entire contact. The built-in axis
+// gesture divides by pageY, making lower panes much slower than upper ones.
+function bindTouchOrigin(router:TouchRouter) {
+  const hit=router._findWidgetByEvent.bind(router);
+  const start=router.touchStartEvent.bind(router), move=router.touchMoveEvent.bind(router);
+  let origin:ChartHit|undefined, y=0;
+  router._findWidgetByEvent=e=>e.isTouch && origin ? origin : hit(e);
+  router.touchStartEvent=e=>{
+    origin=hit(e);
+    y=e.pageY;
+    return start(e);
+  };
+  router.touchMoveEvent=e=>{
+    if (origin?.widget?.getName()!=='yAxis') return move(e);
+    const ratio=Math.exp(Math.max(-4,Math.min(4,(e.pageY-y)/300)));
+    return move({...e,pageY:y*ratio});
+  };
+  for (const key of ['touchEndEvent','touchCancelEvent'] as const) {
+    const finish=router[key].bind(router);
+    router[key]=e=>{try { return finish(e); } finally { origin=undefined; }};
+  }
+}
 // KLineChart 10.1.1 uses these runtime methods for manual Y-axis zoom.
 type ManualAxis = YAxis & {
   getAutoCalcTickFlag(): boolean;
@@ -73,6 +105,7 @@ export function mountChartWheel(chart: Chart, chartBody: HTMLElement, canNavigat
   }
 
   chartBody.addEventListener('wheel', event => {
+    if (web && (interactionBlocked(event) || !canNavigate())) return;
     if (!event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
     const axis = axisFor(scaleTarget(event.target));
     if (!axis) return;
@@ -86,10 +119,9 @@ export function mountChartWheel(chart: Chart, chartBody: HTMLElement, canNavigat
   // KLineCharts 10.1.1 keeps a one-finger scroll origin and a long-tap timer
   // until the first contact ends. Retire both when our web pinch takes over.
   const web=document.documentElement.hasAttribute('data-web');
-  const gestures=(chart as Chart & {_chartEvent?:{
+  const gestures=(chart as Chart & {_chartEvent?:TouchRouter & {
     stopFlingScroll():void;
     _flingScrollAnimation:unknown;
-    touchEndEvent(e:{x:number;y:number}):boolean;
     _event:{_touchCancelHandler(e:Pick<TouchEvent,'changedTouches'|'timeStamp'|'type'>):void};
   }})._chartEvent;
   let coast:number|undefined;
@@ -100,6 +132,7 @@ export function mountChartWheel(chart: Chart, chartBody: HTMLElement, canNavigat
     swipe=undefined;
   }
   if(web && gestures){
+    bindTouchOrigin(gestures);
     chartBody.addEventListener('touchstart',event=>{
       stopCoast();
       gestures.stopFlingScroll();
@@ -223,9 +256,25 @@ export function mountChartWheel(chart: Chart, chartBody: HTMLElement, canNavigat
   }, true);
   chartBody.addEventListener('touchcancel', () => endPinch(false), true);
   chartBody.addEventListener('wheel', event => {
-    if (!event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || !canNavigate() || interactionBlocked(event)) return;
+    const horizontal=web && Math.abs(event.deltaX)>Math.abs(event.deltaY);
+    const pinchZoom=web && event.ctrlKey && event.deltaMode===WheelEvent.DOM_DELTA_PIXEL;
+    if (!(event.shiftKey || horizontal || pinchZoom) || (event.ctrlKey && !pinchZoom) ||
+        event.altKey || event.metaKey || !canNavigate() || interactionBlocked(event)) return;
     const target = event.target;
-    if (!(target instanceof Element) || !['candle_pane', 'volume', 'x_axis_pane'].some(pane => chart.getDom(pane, 'main')?.contains(target))) return;
+    if (!(target instanceof Element)) return;
+    const panes=[pricePane,'volume','x_axis_pane'];
+    if (web) panes.push(...chart.getIndicators().map(item=>item.paneId));
+    const plot=panes.map(pane=>chart.getDom(pane,'main')).find(el=>el?.contains(target));
+    if (!plot) return;
+    if (web) stopCoast();
+    if (pinchZoom) {
+      event.preventDefault();
+      event.stopPropagation();
+      const bounds=plot.getBoundingClientRect();
+      chart.zoomAtCoordinate(Math.exp(-Math.max(-24,Math.min(24,event.deltaY))*.01),
+        {x:event.clientX-bounds.left,y:event.clientY-bounds.top});
+      return;
+    }
     const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
     if (!delta) return;
     const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 32 : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? chartBody.clientWidth : 1;

@@ -1,3 +1,4 @@
+import { openDialog, touchWeb } from './input-focus.mts';
 import { SOURCE_LABELS } from './localized-market.mts';
 import { translate as uiText } from './i18n.ts';
 import { preferences } from './preferences.ts';
@@ -163,8 +164,8 @@ export function mountChartControls(
     choices = entries;
     input.value = initial;
     renderOptions(current);
-    dialog.showModal();
-    input.focus();
+    openDialog(dialog);
+    if (!touchWeb()) input.focus();
     input.setSelectionRange(current ? 0 : initial.length, initial.length);
   }
 
@@ -199,9 +200,9 @@ export function mountChartControls(
     filter = button.dataset.marketFilter as MarketFilter;
     marketButtons.forEach(item => item.setAttribute('aria-pressed',String(item === button)));
     renderOptions();
-    input.focus();
+    if (!touchWeb()) input.focus();
   });
-  exchange.addEventListener('change',() => { renderOptions(); input.focus(); });
+  exchange.addEventListener('change',() => { renderOptions(); if (!touchWeb()) input.focus(); });
   symbolButton.addEventListener('click', () => {
     const instrument = currentMarket();
     showSymbols(instrumentParts(instrument)[1], onSymbol, uiText('Поиск инструментов'), instrument);

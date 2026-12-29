@@ -1,3 +1,4 @@
+import { touchWeb } from './input-focus.mts';
 import { translate as uiText } from './i18n.ts';
 import type { DrawingKind } from './model.ts';
 import { compatiblePreset, drawingDefaultTemplate, drawingTemplates, removeDrawingTemplate, saveDefault, saveDrawingTemplate, type Preset } from './template-model.ts';
@@ -44,10 +45,10 @@ export function mountTemplates(trigger: HTMLButtonElement, context: () => Contex
       name.type = 'text'; name.maxLength = 64; name.placeholder = uiText('Название шаблона'); name.setAttribute('aria-label', uiText('Название шаблона'));
       const submit = button(uiText('Сохранить шаблон'), () => {
         const label = name.value.trim();
-        if (!label) { name.focus(); return; }
+        if (!label) { if (!touchWeb()) name.focus(); return; }
         void handle(() => {
           if (!saveDrawingTemplate(target.kind,label,target.read())) {
-            name.focus();
+            if (!touchWeb()) name.focus();
             throw new Error(uiText('Шаблон с таким названием уже существует.'));
           }
         });
@@ -57,7 +58,7 @@ export function mountTemplates(trigger: HTMLButtonElement, context: () => Contex
       });
       menu.replaceChildren(name, submit, makeDefault, message);
       position();
-      name.focus();
+      if (!touchWeb()) name.focus();
     });
     const useDefault = button(uiText('Применить шаблон по умолчанию'), () => {
       void apply(drawingDefaultTemplate(target.kind));

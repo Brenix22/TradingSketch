@@ -1,6 +1,6 @@
 import type {IndicatorDrawParams,KLineData} from 'klinecharts';
 import {shiftBucket,type Interval} from './model.ts';
-import {calculateStructure,mapperOptions,type MapperOptions,type MapperPoint} from './structure-mapper.ts';
+import {calculateStructure,mapperOptions,type MapperOptions,type MapperPoint,type MapperRow} from './structure-mapper.ts';
 
 export function mapperRenderer(length:number,options:MapperOptions|undefined,ownScale:boolean,interval:Interval){
   const cfg=mapperOptions(options);
@@ -9,6 +9,10 @@ export function mapperRenderer(length:number,options:MapperOptions|undefined,own
   const rightEdges:number[]=[];
   const swingLocations=new Set<number>();
   const location=(p:MapperPoint)=>2*p.index+Number(p.high);
+  // Structure depends only on highs, lows and the confirmation boundary.
+  // Compare values even when the chart mutates a candle in place.
+  let extremes=new Float64Array(0),lastClosed=-1;
+  let previous:MapperRow[]=[];
   return {
     calcParams:[length],
     shouldUpdate:()=>true,
@@ -18,11 +22,21 @@ export function mapperRenderer(length:number,options:MapperOptions|undefined,own
     calc(bars:KLineData[]){
       const last=bars.at(-1);
       const forming=last&&shiftBucket(last.timestamp,interval)>Date.now();
-      const rows=calculateStructure(bars,length,cfg,bars.length-(forming?1:0));
+      const closed=bars.length-(forming?1:0);
+      if(lastClosed===closed&&previous.length===bars.length){
+        let i=0;
+        while(i<bars.length&&extremes[i*2]===bars[i].high&&extremes[i*2+1]===bars[i].low)i++;
+        if(i===bars.length)return previous;
+      }
+      const rows=calculateStructure(bars,length,cfg,closed);
+      if(extremes.length<bars.length*2||extremes.length>bars.length*4)
+        extremes=new Float64Array(bars.length*2+256);
       points.length=0;
       rightEdges.length=0;
       swingLocations.clear();
       for(let i=0;i<rows.length;i++){
+        extremes[i*2]=bars[i].high;
+        extremes[i*2+1]=bars[i].low;
         const marks=rows[i].points;
         if(!marks)continue;
         for(const p of marks){
@@ -31,7 +45,9 @@ export function mapperRenderer(length:number,options:MapperOptions|undefined,own
           rightEdges.push(Math.max(rightEdges.at(-1)??0,p.breakIndex??i));
         }
       }
-      return ownScale?bars.map((b,i)=>({high:b.high,low:b.low,points:rows[i].points})):rows;
+      lastClosed=closed;
+      previous=ownScale?bars.map((b,i)=>({high:b.high,low:b.low,points:rows[i].points})):rows;
+      return previous;
     },
     draw({ctx,xAxis,yAxis,bounding}:IndicatorDrawParams<unknown,unknown,unknown>){
       const {width,height}=bounding;

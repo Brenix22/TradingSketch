@@ -1,3 +1,4 @@
+import { openDialog, touchWeb } from './input-focus.mts';
 import { SOURCE_LABELS } from './localized-market.mts';
 import { translate as uiText, localizedMarkup as uiMarkup, phrase as uiPhrase } from './i18n.ts';
 import { mountContextMenu, isContextKey, type MenuAction } from './context-menu.mts';
@@ -33,7 +34,7 @@ export function mountWatchlistMenu(read: () => ListState, save: (state: ListStat
       apply();
       dialog.close();
     };
-    dialog.showModal();
+    openDialog(dialog);
   }
 
   function sectionName(id?: string) {
@@ -51,7 +52,7 @@ export function mountWatchlistMenu(read: () => ListState, save: (state: ListStat
       else state.sections.push({ id: crypto.randomUUID(), name: input.value.trim(), symbols: [] });
       save(state);
     });
-    fields.append(input); input.focus(); input.select();
+    fields.append(input); if (!touchWeb()) input.focus(); if (!touchWeb()) input.select();
   }
 
   function pick(id?: string) {
@@ -68,7 +69,7 @@ export function mountWatchlistMenu(read: () => ListState, save: (state: ListStat
     const status = document.createElement('p');
     status.setAttribute('role', 'status'); status.textContent = uiText('Загрузка каталогов бирж…');
     const list = document.createElement('div'); list.className = 'watch-candidates';
-    fields.append(input, status, list); input.focus();
+    fields.append(input, status, list); if (!touchWeb()) input.focus();
     const primarySpot = SPOT_SOURCES.flatMap(feed => PRIMARY_SPOT_SYMBOLS.map((symbol): Instrument => `${feed}:${symbol}`));
     const local = [...new Set([...defaults, ...primarySpot, ...state.sections.flatMap(group => group.symbols)])];
     let candidates = local;
@@ -161,7 +162,7 @@ export function mountWatchlistMenu(read: () => ListState, save: (state: ListStat
           group.symbols = group.symbols.filter(value => value !== instrument);
           state.sections.find(section => section.id === select.value)!.symbols.push(instrument); save(state);
         });
-        fields.append(select); select.focus();
+        fields.append(select); if (!touchWeb()) select.focus();
       });
       item(row.dataset.flagged === 'true' ? uiText('Снять метку') : uiText('Поставить метку'), 'flag', () => { row.dispatchEvent(new Event('watchlist:flag')); row.focus(); });
     }

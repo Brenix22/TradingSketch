@@ -1,3 +1,4 @@
+import { openDialog } from './input-focus.mts';
 import { translate as uiText } from './i18n.ts';
 const sections = [
   [uiText('График'), [
@@ -80,7 +81,7 @@ export function mountChartShortcuts(): void {
     priorFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     input.value = '';
     filter();
-    dialog.showModal();
+    openDialog(dialog);
   }
 
   button.addEventListener('click', open);

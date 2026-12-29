@@ -1,3 +1,4 @@
+import { openDialog } from './input-focus.mts';
 import { translate as uiText, phrase as uiPhrase, localizedMarkup as uiMarkup } from './i18n.ts';
 import { preferences } from './preferences.ts';
 import type { Chart } from 'klinecharts';
@@ -429,7 +430,7 @@ export function mountAppearance(chart: Chart, chartHost: HTMLElement, onChange?:
     open() {
       if (dialog.open) return;
       fill(settings);
-      dialog.showModal();
+      openDialog(dialog);
       dialog.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
     }
   };

@@ -1,3 +1,4 @@
+import { openDialog, touchWeb } from './input-focus.mts';
 import { SOURCE_LABELS } from './localized-market.mts';
 import { translate as uiText, phrase as uiPhrase, appLocale, localizedMarkup as uiMarkup } from './i18n.ts';
 import { preferences } from './preferences.ts';
@@ -154,7 +155,7 @@ export function mountPaperOrders(instrument: () => Instrument) {
 
   function openJournal(): void {
     renderJournal();
-    if (!journal.open) journal.showModal();
+    if (!journal.open) openDialog(journal);
     renderFeed(instrument(),true);
   }
 
@@ -172,7 +173,7 @@ export function mountPaperOrders(instrument: () => Instrument) {
       ticket.close();
       openJournal();
     };
-    ticket.showModal(); quantity.select();
+    openDialog(ticket); if (!touchWeb()) quantity.select();
   }
 
   return {

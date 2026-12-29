@@ -1,3 +1,4 @@
+import { openDialog, touchWeb } from './input-focus.mts';
 import { translate as uiText, localizedMarkup as uiMarkup, appLocale } from './i18n.ts';
 import { preferences } from './preferences.ts';
 import {rsiOptions,type RsiOptions} from './rsi.ts';
@@ -493,7 +494,7 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
         remove(item.id);
         if (focusedId) { dialog.close(); return; }
         gallery();
-        search.focus();
+        if (!touchWeb()) search.focus();
         notify(uiText('Индикатор удалён.'));
       });
       const settings=document.createElement('button');
@@ -540,7 +541,7 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
       panel.append(uiText('Уведомления для этих условий пока недоступны.'));
     }
     const ok=document.createElement('button');ok.textContent=uiText('Закрыть');ok.onclick=()=>panel.close();
-    panel.append(ok);document.body.append(panel);panel.onclose=()=>panel.remove();panel.showModal();
+    panel.append(ok);document.body.append(panel);panel.onclose=()=>panel.remove();openDialog(panel);
   }
   function layer(item:Indicator,mode:number){
     const ordered=[...items.values()].filter(i=>paneFor(item)===paneFor(i)).sort((a,b)=>(a.view?.layer??0)-(b.view?.layer??0));
@@ -596,7 +597,7 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
         apply:update,preview:next=>{if(items.get(item.id)===item){configure(next,false);preview=next;updatePane();}},
         reset:()=>factory(item),saveDefault:next=>preferences.setItem(defaultKey(item),JSON.stringify(next))},page);
     }else{
-      gallery();dialog.showModal();search.focus();
+      gallery();openDialog(dialog);if (!touchWeb()) search.focus();
     }
   }
 
@@ -653,10 +654,10 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
       const format=item.view?.digits!==undefined?numberFormats[item.view.digits]:item.kind==='VOL'?shortNumber:plainNumber;
       const last = indicator.result.length - 1;
       if(item.kind==='RSI'){
-        row.mark.hidden=row.average.hidden=true;
         const config=item.rsi??rsiOptions();
-        if(!indicator.visible){setText(row.value,'');continue;}
+        if(!indicator.visible){row.mark.hidden=row.average.hidden=true;setText(row.value,'');continue;}
         if(config.interval&&!fitsInside(current(),config.interval)){
+          row.mark.hidden=row.average.hidden=true;
           setText(row.value,uiText('Выберите совместимый интервал RSI'));continue;
         }
         const fmt=numberFormats[item.view?.digits??2];
@@ -665,6 +666,7 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
         const box=plot.getBoundingClientRect();
         let prior:number|undefined;
         let labelCount=0;
+        let visibleTags=0;
         if(row.value.firstChild?.nodeType===Node.TEXT_NODE)row.value.replaceChildren();
         for(const [i,key] of ['rsi','ma'].entries()){
           if(item.view?.muted?.includes(i))continue;
@@ -691,11 +693,15 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
           }
           prior=y;
           const tag=i?row.average:row.mark;
-          tag.hidden=false;setText(tag,fmt.format(value));tag.style.background=color;
+          visibleTags|=1<<i;
+          if(tag.hidden)tag.hidden=false;
+          setText(tag,fmt.format(value));tag.style.background=color;
           tag.style.color=(parseInt(color.slice(1,3),16)*299+parseInt(color.slice(3,5),16)*587+parseInt(color.slice(5,7),16)*114)>150000?'#111':'white';
           tag.style.top=rect.top-box.top+y+'px';
           tag.style.left=(item.view?.side==='left'?rect.left-box.left-tag.offsetWidth:rect.right-box.left)+'px';
         }
+        if(!(visibleTags&1)&&!row.mark.hidden)row.mark.hidden=true;
+        if(!(visibleTags&2)&&!row.average.hidden)row.average.hidden=true;
         while(row.value.childElementCount>labelCount)row.value.lastElementChild!.remove();
         continue;
       }
@@ -704,20 +710,23 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
       const pivot=item.kind==='MAPPER'&&crosshairIndex!==undefined
         ?(indicator.result[crosshairIndex] as MapperRow|undefined)?.points?.[0]:undefined;
       const final=item.kind==='MAPPER'?pivot?.value:(indicator.result[last] as Record<string,number>|undefined)?.[indicator.figures[0]?.key];
-      row.mark.hidden=true;
+      let markVisible=false;
       if(indicator.visible&&(item.view?.scale??item.kind==='MAPPER')&&Number.isFinite(final)){
         const rect=chart.getDom(indicator.paneId,'main')?.getBoundingClientRect();
         const axis=chart.getYAxes({paneId:indicator.paneId,id:indicator.yAxisId})[0];
         const y=axis?.convertToPixel(final!);
         if(rect?.height&&!item.view?.collapsed&&y>=0&&y<=rect.height){
           const box=plot.getBoundingClientRect();
-          row.mark.hidden=false;setText(row.mark,format.format(final!));
+          markVisible=true;
+          if(row.mark.hidden)row.mark.hidden=false;
+          setText(row.mark,format.format(final!));
           row.mark.style.top=rect.top-box.top+y+'px';
           row.mark.style.left=(item.view?.side==='left'?rect.left-box.left-row.mark.offsetWidth:rect.right-box.left)+'px';
           row.mark.style.background=pivot&&item.mapper?item.mapper.colors[(pivot.inner?2:0)+(pivot.bull?0:1)]:item.color;
         }
       }
-      if(!indicator.visible||item.view?.values===false){row.value.textContent='';continue;}
+      if(!markVisible&&!row.mark.hidden)row.mark.hidden=true;
+      if(!indicator.visible||item.view?.values===false){setText(row.value,'');continue;}
       const index = Math.min(last, crosshairIndex ?? last);
       const result = indicator.result[index] as Record<string, unknown> | undefined;
       const value = item.kind==='MAPPER'?pivot?.value:result?.[indicator.figures[0]?.key];
@@ -732,19 +741,25 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
   };
   const paneResize = new ResizeObserver(layout);
   let paneFrame:number|undefined;
-  const updatePane = () => {
+  let layoutPending=false;
+  const scheduleValues = () => {
     if(paneFrame!==undefined)return;
-    paneFrame=requestAnimationFrame(()=>{paneFrame=undefined;layout();updateValues();});
+    paneFrame=requestAnimationFrame(()=>{
+      paneFrame=undefined;
+      if(layoutPending){layoutPending=false;layout();}
+      updateValues();
+    });
   };
+  const updatePane = () => {layoutPending=true;scheduleValues();};
   chart.subscribeAction('onPaneDrag', updatePane);
   chart.subscribeAction('onVisibleRangeChange', updatePane);
   function inspect(index?:number){
     if(index===crosshairIndex)return;
     crosshairIndex=index;
-    updateValues();
+    if(paneRows.size)scheduleValues();
   }
   const quote = document.getElementById('quote')!;
-  new MutationObserver(updatePane).observe(quote, { childList: true, subtree: true });
+  new MutationObserver(()=>{if(paneRows.size)scheduleValues();}).observe(quote, { childList: true, subtree: true });
 
   const paneControls=mountPaneControls(chart,plot,()=>separatePanes([...items.values()]),
     item=>remove(item.id),persistIndicators,()=>{layout();updateValues();});

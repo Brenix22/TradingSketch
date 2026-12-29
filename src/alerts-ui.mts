@@ -1,3 +1,4 @@
+import { openDialog, touchWeb } from './input-focus.mts';
 import { appLanguage, localizedMarkup as uiMarkup, translate as uiText } from './i18n.ts';
 import { preferences } from './preferences.ts';
 import type { Chart } from 'klinecharts';
@@ -191,9 +192,12 @@ export function mountAlerts(api:AlertAPI,chart:Chart,host:HTMLElement,active:()=
     soundUI();
     fillMarket(a?.instrument??active());
     editor.style.inset=editor.style.margin='';
-    editor.showModal();
-    if(target){select('condition').focus();return;}
-    el('price').select();
+    openDialog(editor);
+    if(target){
+      if (!touchWeb()) select('condition').focus();
+      return;
+    }
+    if (!touchWeb()) el('price').select();
     void load(()=>{if (editor.open) fillMarket(select('market').value);});
   }
   editor.querySelector('form')!.addEventListener('input',hint);

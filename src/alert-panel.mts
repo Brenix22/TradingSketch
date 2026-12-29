@@ -1,3 +1,4 @@
+import { touchWeb } from './input-focus.mts';
 import { SOURCE_LABELS } from './localized-market.mts';
 import { localizedMarkup as uiMarkup, translate as uiText, appLocale } from './i18n.ts';
 import { preferences } from './preferences.ts';
@@ -211,7 +212,7 @@ export function mountAlertPanel(host:HTMLElement,actions:Actions) {
   });
   tools.append(create,control('search',uiText('Поиск'),()=>{
     search.hidden=!search.hidden;
-    if (search.hidden) {search.value='';render();} else search.focus();
+    if (search.hidden) {search.value='';render();} else if (!touchWeb()) search.focus();
   }),sort,control('more',uiText('Фильтры и настройки'),()=>{filters.hidden=!filters.hidden;}));
   for (const s of [symbolFilter,statusFilter,search]) s.oninput=()=>render();
   tray.onchange=async()=>{if (!await actions.execute({op:'tray',value:tray.checked})) tray.checked=!!snapshot?.tray;};

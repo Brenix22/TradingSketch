@@ -1,3 +1,4 @@
+import { openDialog } from './input-focus.mts';
 import { registerFigure, type Chart, type Coordinate, type OverlayFigure } from 'klinecharts';
 import { publicationUrl, validAttachment } from './drawing-attachment.ts';
 import { wording } from './i18n.ts';
@@ -105,6 +106,6 @@ export function choosePublication(): Promise<string | undefined> {
       }
     };
     dialog.onclose = ()=>{ dialog.remove(); resolve(url); };
-    dialog.showModal();
+    openDialog(dialog);
   });
 }

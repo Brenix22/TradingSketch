@@ -1,3 +1,4 @@
+import { openDialog } from './input-focus.mts';
 import { translate as uiText } from './i18n.ts';
 import { preferences } from './preferences.ts';
 import {SUPPORTED_INTERVALS,fitsInside,type Interval} from './model.ts';
@@ -454,7 +455,7 @@ export function inspectIndicator(options:Options,first?:Page){
     form.onclick=e=>{if(e.target!==toggle&&!defaults.contains(e.target as Node))defaults.hidden=true;};
   }
   render(item,first);
-  dialog.showModal();
+  openDialog(dialog);
   try{
     const coords=JSON.parse(preferences.getItem('indicator-settings-pos')??'null');
     if(Array.isArray(coords)&&coords.length===2&&coords.every(Number.isFinite)){

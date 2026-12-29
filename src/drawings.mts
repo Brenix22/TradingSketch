@@ -49,12 +49,20 @@ const drawingGroup = 'analogue-drawings';
 const overlayName = (kind: DrawingKind) => `analogue-${kind}`;
 const positionEntryOverlay = 'analogue-position-touch-entry';
 const stepPreviewOverlay = 'analogue-step-touch-preview';
-registerOverlay<{kind:DrawingKind;style?:DrawingStyle}>({
+registerOverlay<{kind:DrawingKind;style?:DrawingStyle;cursor?:number;position?:PositionFigureOptions}>({
   name:stepPreviewOverlay,totalStep:2,
   needDefaultPointFigure:false,needDefaultXAxisFigure:false,needDefaultYAxisFigure:false,
   createPointFigures:({overlay,coordinates,bounding})=>{
     const item = overlay.extendData;
-    const preview = item ? drawingFigures(item.kind,coordinates,bounding,'',undefined,item.style) : [];
+    const preview = item ? drawingFigures(item.kind,coordinates,bounding,'',item.position,item.style,false,false,
+      overlay.points as Anchor[]) : [];
+    const cursor=item?.cursor===undefined?undefined:coordinates[item.cursor];
+    if(cursor){
+      const {x,y}=cursor;
+      for (const pair of [[{x:0,y},{x:bounding.width,y}],[{x,y:0},{x,y:bounding.height}]]) {
+        preview.push({type:'line',attrs:{coordinates:pair},styles:{color:'#528afa',size:1,style:'dashed',dashedValue:[4,4]}});
+      }
+    }
     return [...preview,...coordinates.map(({x,y}):OverlayFigure=>({
       type:'circle',attrs:{x,y,r:4},styles:{color:'#ffffff',borderColor:selectionBlue,borderSize:1.5,style:'stroke_fill'}
     }))].map(figure=>({...figure,ignoreEvent:true}));
@@ -288,7 +296,7 @@ export class ChartDrawings {
   private hoveredId?: string;
   private pending?: Drawing;
   private touchPosition?: { id: string; entry?: Anchor };
-  private touchStep?: { id: string; points: Anchor[] };
+  private touchStep?: { id: string; points: Anchor[]; redo: Anchor[] };
   private markerArmed: 'marker' | 'brush' | 'highlighter' | undefined;
   private placementDraft?: Drawing;
   private instrument?: Instrument;
@@ -350,10 +358,11 @@ export class ChartDrawings {
     if (version !== this.version) return;
     const drawings = await this.api.drawings(instrument);
     if (version !== this.version) return;
-    for (const drawing of drawings) {
+    const overlays = drawings.map(drawing => {
       this.saved.set(drawing.id, drawing);
-      this.chart.createOverlay(this.overlay(drawing));
-    }
+      return this.overlay(drawing);
+    });
+    if (overlays.length) this.chart.createOverlay(overlays);
     this.pick(priorSelection);
     this.ready = true;
     this.notifyHistory();
@@ -473,13 +482,33 @@ export class ChartDrawings {
       const overlay = this.chart.getOverlays({id:draft.id})[0];
       const points = overlay ? readAnchors(this.chart,overlay.points.slice(0,Math.max(0,overlay.currentStep-1))) : [];
       this.chart.removeOverlay({id:draft.id});
-      this.touchStep = {id:draft.id,points};
+      this.touchStep = {id:draft.id,points,redo:[]};
       this.showTouchStep(draft,points);
     }
     return draft.id;
   }
 
+  previewTouchPoint(pageX:number,pageY:number) {
+    const draft=this.pending;
+    if(!draft || draft.id!==this.touchPlacementId) return;
+    const anchor=this.touchAnchor(pageX,pageY);
+    if(!anchor) return;
+    const fixed=this.touchStep?.points ?? [];
+    let points=[...fixed,anchor];
+    let position:PositionFigureOptions|undefined;
+    const style=this.overlayData(draft).style;
+    if(isPositionKind(draft.kind)){
+      if(anchor.value<=0) return;
+      points=this.positionPlacement(draft.kind,[anchor]);
+      position={style,anchors:points,settings:draft.position??DEFAULT_POSITION_SETTINGS,spec:positionSpec(this.instrument!)};
+    }
+    const shape={id:draft.id,points,extendData:{kind:draft.kind,style,cursor:fixed.length,position}};
+    if(this.chart.getOverlays({id:draft.id}).length) this.chart.overrideOverlay(shape);
+    else this.chart.createOverlay({...shape,name:stepPreviewOverlay,paneId,lock:true,styles:this.overlayStyles(draft)});
+  }
+
   private showTouchStep(draft:Drawing,points:Anchor[]) {
+    this.notifyHistory();
     this.chart.removeOverlay({id:draft.id});
     if (points.length) this.chart.createOverlay({id:draft.id,name:stepPreviewOverlay,paneId,lock:true,points,
       styles:this.overlayStyles(draft),extendData:{kind:draft.kind,style:draft.style}});
@@ -487,6 +516,7 @@ export class ChartDrawings {
 
   private completeTouchStep(draft:Drawing,points:Anchor[]) {
     this.touchStep = undefined;
+    this.notifyHistory();
     this.chart.removeOverlay({id:draft.id});
     // The inline note editor needs its own overlay before saving the text.
     const note = draft.kind === 'note' && points.length === 1;
@@ -499,9 +529,29 @@ export class ChartDrawings {
     if (draft?.id !== id || step?.id !== id) return;
     const anchor = this.touchAnchor(pageX,pageY);
     if (!anchor) return;
+    if (isMultiPointDrawing(draft.kind) && step.points.at(-1)?.timestamp===anchor.timestamp &&
+        step.points.at(-1)?.value===anchor.value) return;
+    step.redo.length=0;
     step.points.push(anchor);
     if (step.points.length >= DRAWING_ANCHORS[draft.kind]) this.completeTouchStep(draft,step.points);
     else this.showTouchStep(draft,step.points);
+  }
+
+  get draftHistory() {
+    const step=this.touchStep;
+    return step && {undo:step.points.length>0,redo:step.redo.length>0};
+  }
+
+  replayDraft(direction:HistoryDirection) {
+    const step=this.touchStep, draft=this.pending;
+    if (!step || !draft || draft.id!==step.id) return false;
+    const [from,to]=direction==='undo' ? [step.points,step.redo] : [step.redo,step.points];
+    const point=from.pop();
+    if (point) {
+      to.push(point);
+      this.showTouchStep(draft,step.points);
+    }
+    return true;
   }
 
   private touchAnchor(pageX:number,pageY:number) {
@@ -629,7 +679,10 @@ export class ChartDrawings {
     this.options.cancelNote?.();
     if (this.pending) this.chart.removeOverlay({ id: this.pending.id });
     this.pending = undefined;
-    this.touchStep = undefined;
+    if (this.touchStep) {
+      this.touchStep = undefined;
+      this.notifyHistory();
+    }
     this.endPositionTouch();
     this.markerArmed = undefined;
     if (this.placementDraft) this.clearPreview(this.placementDraft.id);

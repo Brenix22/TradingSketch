@@ -1,3 +1,4 @@
+import { openDialog } from './input-focus.mts';
 import {eraseWorkspace} from './firestore-sync.mts';
 import {localData} from './local-data.ts';
 import {type Auth,type User,EmailAuthProvider,GoogleAuthProvider,reauthenticateWithCredential,reauthenticateWithPopup,browserPopupRedirectResolver,
@@ -201,5 +202,5 @@ function openSettings(auth:Auth,user:User,refresh:()=>void){
   const b=document.createElement('button');b.textContent=label;b.onclick=()=>{if(!busy){tab=i;render()}};nav.append(b);
  });
  sessions.changed=()=>{if(tab===2&&!busy)render()};
- render();dialog.showModal();
+ render();openDialog(dialog);
 }

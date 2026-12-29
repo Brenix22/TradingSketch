@@ -1,3 +1,4 @@
+import { touchWeb } from './input-focus.mts';
 import { preferences } from './preferences.ts';
 import { supportsAlert } from './drawing-alert.ts';
 import { ChartDrawings, drawingSeries } from './drawings.mts';
@@ -116,7 +117,14 @@ export function mountDrawingWorkspace(
   let selected: Drawing | undefined;
   let plotPress: { x: number; y: number; touch: boolean; started: number } | undefined;
   type PositionPress = { id: string; x: number; y: number };
-  let positionTouch: (PositionPress & { finger: number }) | undefined;
+  let positionTouch: (PositionPress & { finger: number; moving?:boolean }) | undefined;
+  let aimed:{id:string;pageX:number;pageY:number}|undefined;
+  let previewFrame:number|undefined;
+  function clearAim(){
+    if(previewFrame!==undefined) cancelAnimationFrame(previewFrame);
+    previewFrame=undefined;
+    aimed=undefined;
+  }
   let positionMouse: PositionPress | undefined;
   mountSelectionBar(toolbar);
   const positionInk = (role: 'risk' | 'reward', title: string) => {
@@ -154,6 +162,7 @@ export function mountDrawingWorkspace(
 
   function setTool(tool: DrawingKind | 'pointer'): void {
     activeTool = tool;
+    clearAim();
     positionTouch = positionMouse = undefined;
     ruler.clear();
     document.querySelectorAll<HTMLButtonElement>('button[data-tool]').forEach(button => {
@@ -165,6 +174,15 @@ export function mountDrawingWorkspace(
     placement.hidden = finishTouch.hidden = tool === 'pointer';
     finishTouch.textContent = isFreehand(tool) || isMultiPointDrawing(tool) ? uiText('Готово') : uiText('Отмена');
     if (tool !== 'pointer') {
+      if(touchWeb() && !isFreehand(tool) && tool!=='note') queueMicrotask(()=>{
+        if(activeTool!==tool || drawings.touchPlacementId) return;
+        const bounds=chart.getDom(pricePane,'main')?.getBoundingClientRect();
+        if(!bounds || !bounds.width || !bounds.height) return;
+        const id=drawings.beginPositionTouch() ?? drawings.beginStepTouch();
+        if(!id) return;
+        drawings.previewTouchPoint(bounds.left+window.scrollX+bounds.width/2,bounds.top+window.scrollY+bounds.height/2);
+        placement.textContent=document.documentElement.lang==='ru'?'Ведите пальцем для предпросмотра, коснитесь для установки':'Drag to preview, tap to place';
+      });
       placeExact.textContent = position ? uiText('Задать уровни позиции') : uiText('Задать координаты объекта');
       placeExact.dataset.label = position ? uiText('Уровни') : uiText('Точки');
       placeExact.title = placeExact.textContent;
@@ -193,6 +211,7 @@ export function mountDrawingWorkspace(
   }
   const chartText = mountChartTextEditor(chart, chartHost);
   const saves = mountDrawingSaves(get('drawing-save-status'), closeApi, report);
+  const webTools=document.documentElement.hasAttribute('data-web');
   const drawings: ChartDrawings = new ChartDrawings(chart, {
     drawings: instrument => api.drawings(instrument),
     saveDrawing: (instrument, drawing) => saves.persist(() => api.saveDrawing(instrument, drawing).then(()=>{window.dispatchEvent(new Event("ts-workspace-change"))})),
@@ -201,6 +220,12 @@ export function mountDrawingWorkspace(
     defaults: lastStyle, interval, cancelNote: chartText.cancel,
     rememberStyle: item => preferences.setItem('drawing-last:' + item.kind, JSON.stringify({ style:item.style, position:item.position })),
     onHistoryChange: (canUndo, canRedo) => {
+      const step=webTools && drawings.draftHistory;
+      if (step) {
+        undo.disabled=!step.undo;
+        redo.disabled=!step.redo;
+        return;
+      }
       undo.disabled = !canUndo && navigation.order('undo') === undefined;
       redo.disabled = !canRedo && navigation.order('redo') === undefined;
     },
@@ -233,6 +258,8 @@ export function mountDrawingWorkspace(
   }),id),draft => drawings.previewZoneText(draft),report);
   let historyQueue = Promise.resolve();
   function replayHistory(direction: HistoryDirection): void {
+    clearAim();
+    if (webTools && drawings.replayDraft(direction)) return;
     const tab = navigation.tab();
     const action = historyQueue.then(async () => {
       await drawings.whenIdle();
@@ -576,17 +603,36 @@ export function mountDrawingWorkspace(
     drawings.placePositionTap(press.id,point.pageX,point.pageY);
     drawings.placeStepTap(press.id,point.pageX,point.pageY);
   }
-  if (document.documentElement.hasAttribute('data-web')) {
-    installDrawingTouch(chart, drawings, () => activeTool === 'pointer' && !ruler.active);
+  if (webTools) {
+    installDrawingTouch(chart, drawings, () => !ruler.active &&
+      (activeTool === 'pointer' || !!drawings.draftHistory));
+  }
+  function previewAt(id:string,pageX:number,pageY:number) {
+    if(!pricePlotOffset(chart,{pageX,pageY})) return;
+    aimed={id,pageX,pageY};
+    previewFrame??=requestAnimationFrame(()=>{
+      previewFrame=undefined;
+      if(aimed?.id===drawings.touchPlacementId && aimed) drawings.previewTouchPoint(aimed.pageX,aimed.pageY);
+    });
   }
   document.addEventListener('touchstart', event => {
     positionTouch = undefined;
-    if (event.touches.length !== 1 || !chartHost.contains(event.target as Node)) return;
+    if (event.touches.length !== 1 || !chartHost.contains(event.target as Node)) {
+      if(event.touches.length>1) clearAim();
+      return;
+    }
     const finger = event.changedTouches[0];
     if (!finger || !pricePlotOffset(chart, finger)) return;
     const id = drawings.beginPositionTouch() ?? drawings.beginStepTouch();
-    if (id) positionTouch = { id, finger: finger.identifier, x: finger.clientX, y: finger.clientY };
-  }, { capture: true, passive: true });
+    if (id) {
+      positionTouch = { id, finger: finger.identifier, x: finger.clientX, y: finger.clientY };
+      if(webTools) {
+        if(!aimed) previewAt(id,finger.pageX,finger.pageY);
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }
+  }, { capture: true, passive: false });
   chartHost.addEventListener('touchstart', event => {
     if (event.touches.length > 1) {
       positionTouch = undefined;
@@ -597,11 +643,21 @@ export function mountDrawingWorkspace(
   document.addEventListener('touchmove', event => {
     if (!positionTouch) return;
     const finger = event.touches[0];
+    if(webTools && event.touches.length===1 && finger?.identifier===positionTouch.finger) {
+      if(positionTouch.moving || !isTap(positionTouch,finger)){
+        positionTouch.moving=true;
+        previewAt(positionTouch.id,finger.pageX,finger.pageY);
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (event.touches.length !== 1 || !finger || finger.identifier !== positionTouch.finger || !isTap(positionTouch, finger)) {
       positionTouch = undefined;
     }
-  }, { capture: true, passive: true });
+  }, { capture: true, passive: false });
   document.addEventListener('touchcancel', event => {
+    clearAim();
     positionTouch = undefined;
     if (chartHost.contains(event.target as Node)) drawings.cancelFreehandStroke();
   }, true);
@@ -609,10 +665,20 @@ export function mountDrawingWorkspace(
     const press = positionTouch;
     positionTouch = undefined;
     if (!press || event.touches.length) return;
+    if (webTools && press.moving) {
+      event.preventDefault();
+      placement.textContent=document.documentElement.lang==='ru'?'Коснитесь графика, чтобы закрепить точку':'Tap the chart to confirm the point';
+      return;
+    }
     const finger = Array.from(event.changedTouches).find(touch => touch.identifier === press.finger);
     if (!finger || !isTap(press, finger) || drawings.touchPlacementId !== press.id || !pricePlotOffset(chart, finger)) return;
     event.preventDefault();
-    placePosition(press, finger);
+    const point=aimed?.id===press.id ? aimed : finger;
+    clearAim();
+    placePosition(press, point);
+    if(webTools && drawings.touchPlacementId===press.id){
+      placement.textContent=document.documentElement.lang==='ru'?'Ведите пальцем или коснитесь следующей точки':'Drag to preview or tap the next point';
+    }
   }, { passive: false });
   chartHost.addEventListener('pointerdown', event => {
     const id = drawings.touchPlacementId;
@@ -850,7 +916,7 @@ export function mountDrawingWorkspace(
   menuButton.addEventListener('click', () => {
     drawingOptions.hidePopover();
     showTools(true);
-    toolSearch.focus();
+    if (!touchWeb()) toolSearch.focus();
   });
   toolSearch.addEventListener('input',renderToolList);
   document.addEventListener('pointerdown', event => {

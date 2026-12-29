@@ -1,3 +1,4 @@
+import { openDialog, touchWeb } from './input-focus.mts';
 import { localizedMarkup as uiMarkup } from './i18n.ts';
 import { actionIcon, type ActionIcon } from './chart-icons.mts';
 
@@ -238,7 +239,7 @@ export function mountNameDialog(id: string) {
       dialog.close();
       save(name);
     };
-    dialog.showModal();
-    input.select();
+    openDialog(dialog);
+    if (!touchWeb()) input.select();
   };
 }

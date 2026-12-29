@@ -1,3 +1,4 @@
+import { openDialog, touchWeb } from './input-focus.mts';
 import { translate as uiText, phrase as uiPhrase, appLocale, localizedMarkup as uiMarkup } from './i18n.ts';
 import { DRAWING_TOOLS } from './drawing-tools.ts';
 import { setSwatch, swatchColor, translucent } from './drawing-palette.mts';
@@ -315,7 +316,7 @@ export function mountDrawingProperties(editor: DrawingEditor) {
     anchors.push(anchor);
     fields.append(anchorRow(anchor, index, false));
     updatePathActions();
-    get(`anchor-time-${index}`).focus();
+    if (!touchWeb()) get(`anchor-time-${index}`).focus();
     preview();
   });
   removePoint.addEventListener('click', () => {
@@ -386,13 +387,13 @@ export function mountDrawingProperties(editor: DrawingEditor) {
     pathActions.hidden = item.kind !== 'path';
     updatePathActions();
     resetTab();
-    dialog.showModal();
+    openDialog(dialog);
     if (placement) {
       get<HTMLButtonElement>('tab-coordinates').click();
-      get('anchor-time-0').focus();
+      if (!touchWeb()) get('anchor-time-0').focus();
     } else if (chartText) {
-      note.focus();
-      note.select();
+      if (!touchWeb()) note.focus();
+      if (!touchWeb()) note.select();
     } else get('tab-style').focus();
     preview();
   }

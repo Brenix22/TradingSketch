@@ -1,3 +1,4 @@
+import { openDialog, touchWeb } from './input-focus.mts';
 import { localizedMarkup as uiMarkup, translate as uiText } from './i18n.ts';
 import { preferences } from './preferences.ts';
 import { INTERVAL_LIMITS, INTERVALS, type Interval } from './model.ts';
@@ -50,13 +51,13 @@ export function mountIntervalPicker(select:(value:Interval)=>void) {
     return key;
   }
   custom.ontoggle=()=>{
-    if(custom.open) { preview(); amount.focus(); amount.select(); }
+    if(custom.open) { preview(); if (!touchWeb()) amount.focus(); if (!touchWeb()) amount.select(); }
   };
   amount.oninput=unit.onchange=preview;
   custom.querySelector('form')!.onsubmit=e=>{
     e.preventDefault();
     const key=preview();
-    if (!key) { amount.focus(); return; }
+    if (!key) { if (!touchWeb()) amount.focus(); return; }
     choose(key);
   };
   const favorites = new Set(savedIntervals(preferences.getItem('interval-favorites'),DEFAULT_FAVORITES));
@@ -189,11 +190,11 @@ export function mountIntervalPicker(select:(value:Interval)=>void) {
     custom.hidden=!anchored;
     custom.open=false;
     input.value=initial;
-    dialog.showModal();
+    openDialog(dialog);
     position();
     render();
     trigger.setAttribute('aria-expanded','true');
-    input.focus();
+    if (!touchWeb()) input.focus();
     input.setSelectionRange(initial.length,initial.length);
   }
   window.addEventListener('resize',()=>{if(dialog.open)position();});
@@ -204,8 +205,8 @@ export function mountIntervalPicker(select:(value:Interval)=>void) {
     const r=dialog.getBoundingClientRect();
     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) dialog.close();
   };
-  edit.onclick=()=>{editing=!editing;custom.open=false;custom.hidden=editing;input.value='';render();input.focus();};
-  clear.onclick=()=>{input.value='';render();input.focus();};
+  edit.onclick=()=>{editing=!editing;custom.open=false;custom.hidden=editing;input.value='';render();if (!touchWeb()) input.focus();};
+  clear.onclick=()=>{input.value='';render();if (!touchWeb()) input.focus();};
   input.oninput=render;
   input.onkeydown=e=>{
     if(e.isComposing || !matches.length) return;
