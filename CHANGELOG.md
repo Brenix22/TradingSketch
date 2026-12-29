@@ -1,5 +1,32 @@
 # TradingSketch changelog
 
+## [0.4.31](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.31)
+
+[Open TradingSketch Web](https://tradingsketch.web.app) · [Download Windows x64](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.31/TradingSketch-0.4.31-Windows-x64.zip) · [Source code](https://github.com/Brenix22/TradingSketch/tree/v0.4.31)
+
+### Windows sign-in and cloud sync
+
+The official Windows download now connects to the same accounts as [TradingSketch Web](https://tradingsketch.web.app). The previous Windows package opened in guest mode and hid sign-in.
+
+- Sign in with Google or email and password from the profile menu.
+- Open **Profile → Data → Cloud sync** and enable sync once on each device. Changes sync automatically after setup, including after reconnecting.
+- Guest drawings stay separate. Back up your work before switching profiles and review any conflicts before choosing which version to keep.
+- The official packaging command now stops if the Firebase web configuration is missing.
+
+### Windows download
+
+Extract the ZIP and run `TradingSketch.exe` from the extracted folder. Keep the accompanying files together.
+
+SHA-256 for `TradingSketch-0.4.31-Windows-x64.zip`
+
+```text
+702b51a86a7e736cd1ba4dc0cc964d32cfeb6f3f2a875e19ee76061ad2efee92
+```
+
+GitHub verifies the signed release commit and tag. The Windows executable has no Authenticode signature.
+
+[Full comparison with v0.4.30](https://github.com/Brenix22/TradingSketch/compare/v0.4.30...v0.4.31)
+
 ## [0.4.30](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.30)
 
 [Open TradingSketch Web](https://tradingsketch.web.app) · [Download Windows x64](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.30/TradingSketch-0.4.30-Windows-x64.zip) · [Source code](https://github.com/Brenix22/TradingSketch/tree/v0.4.30)

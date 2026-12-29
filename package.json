@@ -1,6 +1,6 @@
 {
   "name": "tradingsketch",
-  "version": "0.4.30",
+  "version": "0.4.31",
   "license": "GPL-3.0-only",
   "productName": "TradingSketch",
   "private": true,
@@ -13,6 +13,7 @@
     "start": "npm run build && electron .",
     "test": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-test-coverage --test test/*.test.ts",
     "package": "npm run build && node scripts/package-windows.mjs",
+    "package:official": "tsc -p tsconfig.json && node scripts/desktop.mjs --require-auth && node scripts/package-windows.mjs",
     "build:web": "node scripts/web.mjs",
     "start:web": "node scripts/web.mjs --serve",
     "build:cloudflare": "node scripts/web.mjs --cloudflare"
