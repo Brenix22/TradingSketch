@@ -1,3 +1,4 @@
+import {axisStroke,snap} from './pixel-coordinates.mts';
 import type {IndicatorDrawParams,KLineData} from 'klinecharts';
 import {shiftBucket,type Interval} from './model.ts';
 import {calculateStructure,mapperOptions,type MapperOptions,type MapperPoint,type MapperRow} from './structure-mapper.ts';
@@ -52,6 +53,7 @@ export function mapperRenderer(length:number,options:MapperOptions|undefined,own
     draw({ctx,xAxis,yAxis,bounding}:IndicatorDrawParams<unknown,unknown,unknown>){
       const {width,height}=bounding;
       if(!width||!height||!points.length)return true;
+      const m=ctx.getTransform();
       ctx.save();
       ctx.beginPath();ctx.rect(0,0,width,height);ctx.clip();
       ctx.textAlign='center';ctx.textBaseline='middle';
@@ -83,13 +85,13 @@ export function mapperRenderer(length:number,options:MapperOptions|undefined,own
             if(p.breakBull!==undefined)ctx.strokeStyle=ctx.fillStyle=cfg.colors[p.breakBull?2:3];
             const level=Math.floor(y)+.5;
             ctx.setLineDash(dash);
-            ctx.beginPath();ctx.moveTo(x,level);ctx.lineTo(end,level);ctx.stroke();
+            axisStroke(ctx,x,y,end,y);
             ctx.setLineDash([]);
             const tip=Math.min(3,(end-x)/2);
             ctx.beginPath();ctx.moveTo(end-tip,level-tip);ctx.lineTo(end,level);
             ctx.lineTo(end-tip,level+tip);ctx.stroke();
             if(cfg.labels&&p.breakLabel)
-              ctx.fillText(p.breakLabel,(x+end)/2,level+direction*(size/2+3));
+              ctx.fillText(p.breakLabel,snap((x+end)/2,m.a,m.e),snap(level+direction*(size/2+3),m.d,m.f));
             ctx.fillStyle=ctx.strokeStyle=color;
           }
         }
@@ -111,7 +113,7 @@ export function mapperRenderer(length:number,options:MapperOptions|undefined,own
           ctx.beginPath();ctx.roundRect(x-w/2,baseline-size/2-2,w,size+4,3);ctx.fill();
           ctx.fillStyle='#fff';
         }
-        ctx.fillText(p.label,x,baseline);
+        ctx.fillText(p.label,snap(x,m.a,m.e),snap(baseline,m.d,m.f));
       }
       ctx.restore();
       return true;

@@ -77,6 +77,7 @@
 .syn-comment{color:#878991}.syn-fn{color:#54a0ff}.syn-number{color:#ecad76}.syn-string{color:#55c59c}
 .study-note:not(:empty) {padding:7px 12px;border-top:1px solid var(--line);color:#82d8bb;max-height:26%;overflow:auto;overflow-wrap:anywhere}
 .study-note[data-error=true]{color:#ff797f;background:#291516}
+.study-note button{color:inherit;text-decoration:underline;margin-right:10px;cursor:pointer;background:transparent;border:0;padding:3px 0}
 #study-editor footer {font-size:12px;color:var(--hint);border-top:1px solid var(--line);gap:14px}
 #study-editor footer span {margin-left:auto}
 @media(max-width:720px){

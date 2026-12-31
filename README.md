@@ -2,6 +2,8 @@
 
 **[Launch TradingSketch Web](https://tradingsketch.web.app)** · Desktop, tablet and phone · No installation required
 
+[What changed in 0.4.33](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.33) · [Cloud sync guide](#take-your-charts-from-desktop-to-phone)
+
 ### Take your charts from desktop to phone
 
 Open the website on a computer, tablet or phone. The browser tab shows the active symbol, live price and daily change. Perpetual contracts use the .P suffix. You can follow a price while working in another tab.
@@ -12,9 +14,15 @@ Open the website on a computer, tablet or phone. The browser tab shows the activ
 
 Drawings, templates, watchlists, favorites and chart settings sync automatically after setup. Offline edits stay local until the app reconnects. Reopen the app if you closed it before upload. Conflicting edits require a choice. Independent changes can still sync.
 
+**Try it.** Open the same exchange, symbol and market type on both devices. Draw a rectangle, move it and then delete it. Spot and perpetual charts keep separate drawings.
+
+Saved drawings upload automatically. Open clients listen for changes and update the drawing layer in place, keeping the visible range and zoom. Switching markets or timeframes, returning to a tab and reconnecting also trigger checks. The periodic check remains as a fallback. Finish an active edit to let pending changes appear.
+
+Indicator settings, alert rules and uploaded profile pictures also sync. Some preferences take effect on the next view load. **Alert delivery is device-specific.** After adding, editing or deleting an alert elsewhere, open TradingSketch on the receiving phone and let it sync before relying on background notifications. Existing registered rules can run while the site is closed.
+
 **One symbol, two markets, separate drawings.** Line up Bitcoin spot and perpetual candles, mark a level on either chart and return to your saved workspace. Start with simulated data or follow public exchange feeds.
 
-[![Download TradingSketch for Windows x64](https://img.shields.io/badge/Download_Windows_x64-v0.4.4-116856?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.4/TradingSketch-0.4.4-Windows-x64.zip)
+[![Download TradingSketch for Windows x64](https://img.shields.io/badge/Download_Windows_x64-v0.4.33-116856?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.33/TradingSketch-0.4.33-Windows-x64.zip)
 
 [Latest release](https://github.com/Brenix22/TradingSketch/releases/latest) · [Quick start](#quick-start) · [Chart guide](docs/charts.md) · [What's new](CHANGELOG.md) · [Security](SECURITY.md)
 
@@ -31,17 +39,17 @@ Download the **Windows x64 ZIP**, extract the **entire folder** and open **Tradi
 New profiles start in **English**. Click **EN** in the title bar and select **Russian** to change languages. Your choice is saved locally.
 
 <details>
-<summary>Check the v0.4.4 download in PowerShell</summary>
+<summary>Check the v0.4.33 download in PowerShell</summary>
 
 Open PowerShell in the folder containing the ZIP and run
 
 ```powershell
-(Get-FileHash '.\TradingSketch-0.4.4-Windows-x64.zip' -Algorithm SHA256).Hash
+(Get-FileHash '.\TradingSketch-0.4.33-Windows-x64.zip' -Algorithm SHA256).Hash
 ```
 
-Expected SHA-256 from the [release](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.4)
+Expected SHA-256 from the [release](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.33)
 
-`1fb4f17a967642eabeff0fc2dc5b7ebd3390a1d41ed1dff9a1302cf16c102232`
+`7853c2b04d755249e31bb8b5ba5453a5ccf69fd6fd0b9a3a2c3286a83b9cfb3f`
 
 Ignore letter case. If the values differ, stop and download the matching version again.
 
@@ -120,7 +128,7 @@ In **Properties**, choose fixed or percentage risk, set the quantity mode and en
 
 ### Read indicators alongside price
 
-Open **Indicators** to add SMA, EMA, RSI or Volume. For example, put an EMA on the candles and RSI below them, then move the crosshair across the marked zone. Chart type and indicator settings are saved locally. Use **Appearance** to adjust the candles, grid, background and axes.
+Open **Indicators** to add SMA, EMA, RSI, Volume, MACD, VWAP or Bollinger Bands. For example, put an EMA on the candles and RSI below them, then move the crosshair across the marked zone. Chart type and indicator settings are saved locally. Use **Appearance** to adjust the candles, grid, background and axes.
 
 ## Keyboard shortcuts
 
@@ -200,7 +208,7 @@ With Node.js 24 installed, run `npm ci` and `npm run start:web`, then open http:
 
 The official Windows ZIP supports Google and email sign-in with the same account as TradingSketch Web. Local builds run as a guest by default. Use `npm run package:official` to require Firebase settings when packaging Windows. To enable sign-in, register your own Firebase web app, enable Google and email/password authentication, authorize your hostname and set these build environment variables: `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN` (your project.firebaseapp.com hostname), `FIREBASE_PROJECT_ID` and `FIREBASE_APP_ID`. These client values are visible in the resulting browser bundle. Never supply admin keys or private credentials.
 
-Signing in does not migrate guest drawings. Browser alerts require an open tab. For self-hosted sync, create a default Firestore database and review [the owner-only rules](firestore.rules) before deploying them to your own project.
+Signing in does not migrate guest drawings. Background push requires permission and registration on each receiving device. After editing a rule elsewhere, open the receiving app to update its registration. For self-hosted sync, create a default Firestore database and review [the owner-only rules](firestore.rules) before deploying them to your own project.
 
 ## License
 

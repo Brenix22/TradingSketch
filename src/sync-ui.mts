@@ -1,10 +1,12 @@
+import type {AlertAPI} from './alerts.ts';
+import {syncProfileItems} from './sync-profile-items.mts';
 import { translate as uiText, localizedMarkup as uiMarkup, phrase as uiPhrase } from './i18n.ts';
 import type { MarketApi } from './model.ts';
 import type { SyncTransport } from './sync-model.ts';
 import { accountStorage } from './web-profile.ts';
-import { syncWorkspace } from './sync-client.ts';
+import { syncWorkspace,type LiveDrawings } from './sync-client.ts';
 
-export function mountAccountSync(api: MarketApi, drain: () => Promise<void>, transport?: SyncTransport & { createCode?(): Promise<string> }, uid?:string) {
+export function mountAccountSync(api: MarketApi, drain: () => Promise<void>, transport?: SyncTransport & { createCode?(): Promise<string> }, uid?:string, alerts?:AlertAPI,live?:LiveDrawings) {
   if (!transport) return;
   const entry = document.createElement('button');
   entry.type = 'button';
@@ -30,27 +32,57 @@ export function mountAccountSync(api: MarketApi, drain: () => Promise<void>, tra
   let busy = false;
   let reloadRequested = false;
   let lastCheck = '';
-  let timer=0, idleUntil=0,dirty=false;
+  let timer=0, due=Infinity, idleUntil=0,dirty=false,queued=false;
+  let unsubscribe:(()=>void)|undefined;
+  function watch(){
+    if(!uid || unsubscribe || !transport?.listen || !lastCheck || ['unlinked','signed-out','different-account'].includes(lastCheck))return;
+    unsubscribe=transport.listen(()=>schedule(0),()=>{unsubscribe=undefined;});
+  }
   const pointers=new Set<number>();
-  const canApply=()=>!document.hidden && !dialog.open && !pointers.size && Date.now()>=idleUntil &&
+  const canApply=()=>live?.ready()!==false && !document.hidden && !dialog.open && !pointers.size && Date.now()>=idleUntil &&
     !document.querySelector('dialog[open],input:focus,textarea:focus,[contenteditable=true]:focus');
-  function schedule(delay=1600){
+  function schedule(delay=800){
+    if(due<=Date.now()+delay)return;
     clearTimeout(timer);
-    timer=window.setTimeout(auto,delay);
+    due=Date.now()+delay;
+    timer=window.setTimeout(()=>{due=Infinity;auto()},delay);
   }
   function auto(){
     if(!uid || reloadRequested || !navigator.onLine || ['unlinked','signed-out','different-account'].includes(lastCheck))return;
     if(document.hidden&&!dirty)return;
-    if(busy||dialog.open){schedule(2000);return}
+    if(busy){queued=true;return}
+    if(dialog.open){schedule(500);return}
     if(Date.now()<retryAfter){schedule(retryAfter-Date.now()+100);return}
     // A pending download needs an idle editor, not another network poll.
     // Local saves still upload while the user is editing.
-    if(lastCheck==='incoming' && !dirty && !canApply()){schedule(2000);return}
+    if(lastCheck==='incoming' && !dirty && !canApply()){schedule(250);return}
     dirty=false;
     void check({apply:true,auto:true,canApply});
   }
   let retryAfter=0;
   let failures=0;
+  let itemsBusy=false,itemsDirty=false,itemsTimer=0,itemsFailed=false;
+  function scheduleItems(delay=850){
+    itemsDirty=true;
+    clearTimeout(itemsTimer);
+    itemsTimer=window.setTimeout(()=>void items(),delay);
+  }
+  async function items(){
+    if(!uid||!alerts||!navigator.onLine||itemsBusy)return;
+    const saved=accountStorage(localStorage,uid).getItem('sync-checkpoint');
+    if(!saved)return;
+    try{if(JSON.parse(saved)?.account!==uid)return;}catch{itemsFailed=true;return;}
+    itemsBusy=true;itemsDirty=false;
+    try{
+      await syncProfileItems(uid,alerts);
+      itemsFailed=false;
+    }catch{
+      itemsFailed=true;
+    }finally{
+      itemsBusy=false;
+      if(itemsDirty)scheduleItems();
+    }
+  }
   let retries=0;
   function status(message: string) {
     detail.textContent = message;
@@ -70,20 +102,28 @@ export function mountAccountSync(api: MarketApi, drain: () => Promise<void>, tra
 
   async function check(options: Parameters<typeof syncWorkspace>[3] = {apply:false}) {
     if (busy || reloadRequested) return;
+    let stage='local';
     busy = true;
     if (options.apply) dialog.querySelector<HTMLButtonElement>('[value=close]')!.disabled = true;
     try {
+      const pending=uid&&!options.connect&&(!options.auto||!lastCheck)?items():undefined;
       await drain();
-      const result = await syncWorkspace(api,transport!,uid?accountStorage(localStorage,uid):localStorage,options);
+      const storage=uid?accountStorage(localStorage,uid):localStorage;
+      stage='profile';
+      const result = await syncWorkspace(api,transport!,storage,{...options,live,stage:name=>{stage=name}});
+      stage='display';
+      await pending;
+      if(options.connect && result.state==='current')await items();
       failures=0;retryAfter=0;
       lastCheck = result.state;
+      watch();
       if(lastCheck!=='retry')retries=0;
       if(uid){
         document.getElementById('web-profile')?.toggleAttribute('data-sync-conflict',lastCheck==='conflict');
-        if(options.auto && lastCheck==='incoming')schedule(2000);
+        if(options.auto && lastCheck==='incoming')schedule(250);
         if(options.auto && lastCheck==='retry'){
           // A stale remote revision can persist. Cap retries at the regular poll rate.
-          const delay=Math.min(90000,5000*3**retries++);
+          const delay=Math.min(45000,250*3**retries++);
           retryAfter=Date.now()+delay;
           schedule(delay);
         }
@@ -124,7 +164,7 @@ export function mountAccountSync(api: MarketApi, drain: () => Promise<void>, tra
           action(uiText('Повторить'),()=>check());
           break;
         case 'current':
-          status(uiPhrase`${result.account.email} · Синхронизировано`);
+          status(itemsFailed?uiText('Не удалось обновить оповещения и фото. Повторим автоматически.'):uiPhrase`${result.account.email} · Синхронизировано`);
           if (result.reload) {
             reloadRequested = true;
             document.documentElement.setAttribute('data-sync-reload','');
@@ -140,14 +180,37 @@ export function mountAccountSync(api: MarketApi, drain: () => Promise<void>, tra
         });
         action(uiText('Выйти'),async()=>{ await transport!.logout(); await check(); });
       }
-    } catch {
+    } catch (error) {
       if(options.auto)dirty=true;
-      retryAfter=Date.now()+Math.min(900000,90000*2**failures++);
-      status(uiText('Синхронизация недоступна. Локальные правки сохранены. Повторим после восстановления связи.'));
+      const code=(error as {code?:string})?.code;
+      const reason=error instanceof Error?error.message:'';
+      const name=(error as {name?:string})?.name;
+      const kind=name==='QuotaExceededError'?'storage-full':
+        reason==='Workspace too large'?'too-large':
+        reason==='Workspace changed'?'changed':
+        reason==='Workspace unavailable' && !navigator.onLine?'offline':
+        reason==='Workspace unavailable'?'unauthenticated':
+        name==='SyntaxError'||reason.startsWith('Некорректн')||reason==='Invalid workspace'?'invalid-data':
+        typeof code==='string' && ['unauthenticated','permission-denied','unavailable','resource-exhausted','deadline-exceeded','aborted','internal','failed-precondition'].includes(code)?code:
+        name && ['SecurityError','InvalidStateError','TypeError','DataError','UnknownError','AbortError'].includes(name)?name:'failed';
+      const message=kind==='storage-full'?uiText('Недостаточно места в хранилище браузера.'):
+        kind==='permission-denied'?uiText('Облако отклонило доступ к данным.'):
+        kind==='unauthenticated'?uiText('Не удалось подтвердить вход в аккаунт.'):
+        kind==='resource-exhausted'?uiText('Исчерпана квота облачного сервиса.'):
+        kind==='offline'?uiText('Браузер сообщает об отсутствии сети.'):
+        kind==='invalid-data'?uiText('Не удалось прочитать формат сохранённых данных.'):
+        kind==='too-large'?uiText('Объём данных превышает лимит синхронизации.'):
+        kind==='changed'?uiText('Данные изменились во время синхронизации. Обновите состояние и повторите.'):
+        uiText('Не удалось завершить синхронизацию.');
+
+      retryAfter=Date.now()+Math.min(900000,10000*2**failures++);
+      status(message+' ('+stage+'/'+kind+')');
+      if(uid)schedule(retryAfter-Date.now()+100);
       actions.replaceChildren();
-      action(uiText('Повторить'),()=>check());
+      action(uiText('Повторить'),()=>check({apply:options.apply,connect:options.connect}));
     } finally {
       busy = false;
+      if(queued){queued=false;schedule(0)}
       dialog.querySelector<HTMLButtonElement>('[value=close]')!.disabled = false;
     }
   }
@@ -155,18 +218,24 @@ export function mountAccountSync(api: MarketApi, drain: () => Promise<void>, tra
   dialog.querySelector<HTMLButtonElement>('[value=close]')!.onclick = ()=>dialog.close();
   entry.onclick = () => { dialog.showModal(); void check(); };
   if(uid){
+    window.addEventListener('ts-rule-change',()=>scheduleItems());
+    window.addEventListener('ts-drawing-saved',()=>{dirty=true;schedule(0)});
+    window.addEventListener('ts-series-change',()=>{schedule(0);scheduleItems(600)});
     window.addEventListener('ts-workspace-change',()=>{dirty=true;schedule()});
     window.addEventListener('pointerdown',e=>{pointers.add(e.pointerId);idleUntil=Date.now()+2000},true);
     for(const name of ['pointerup','pointercancel'] as const)window.addEventListener(name,e=>{pointers.delete(e.pointerId);idleUntil=Date.now()+2000},true);
     for(const name of ['keydown','wheel'])window.addEventListener(name,()=>{idleUntil=Date.now()+2000},true);
     window.addEventListener('blur',()=>pointers.clear());
-    window.addEventListener('focus',()=>schedule(500));
-    window.addEventListener('online',()=>schedule(1200));
+    window.addEventListener('focus',()=>{schedule(0);scheduleItems(350)});
+    window.addEventListener('online',()=>{retryAfter=0;schedule(0);scheduleItems(400)});
+    window.addEventListener('pagehide',()=>{unsubscribe?.();unsubscribe=undefined});
+    window.addEventListener('pageshow',()=>{watch();schedule(0)});
     document.addEventListener('visibilitychange',()=>{
-      if(document.hidden){pointers.clear();if(dirty)auto()}
-      else schedule(400);
+      if(document.hidden){pointers.clear();if(dirty)auto();if(itemsDirty)void items()}
+      else {schedule(0);scheduleItems(200);}
     });
-    window.setInterval(()=>{if(!document.hidden&&!dialog.open)auto()},90000);
+    window.setInterval(()=>{if(!document.hidden&&!dialog.open)auto()},45000);
+    window.setInterval(()=>{if(!document.hidden)void items()},30000);
     auto();
     return;
   }

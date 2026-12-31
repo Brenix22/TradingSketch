@@ -23,6 +23,7 @@
 .app-header .chart-type-control select { min-height:28px; padding:3px 5px; font-size:12px; }
 .app-header .import-button, #sidebar-toggle { height:29px; min-height:29px; }
 #sidebar-toggle { width:30px; }
+#sidebar-toggle[hidden] { display:none !important; }
 #snapshot { anchor-name:--snapshot; width:30px; height:29px; border:0; background:transparent; color:#ccc; }
 #snapshot:is(:hover,:has(+ :popover-open)) { background:#ffffff22; color:white; }
 #snapshot svg { width:21px; height:21px; }

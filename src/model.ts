@@ -274,6 +274,14 @@ export interface DesktopDrawingCloseApi {
   respond(allowClose: boolean): Promise<void>;
 }
 
+// Stored drawings can outlive a listing or arrive before the first catalog response.
+export function isDrawingInstrument(instrument:unknown):instrument is Instrument {
+  if(typeof instrument!=='string')return false;
+  const [venue,symbol]=instrument.split(':');
+  return (SOURCES as readonly string[]).includes(venue) && instrument===venue+':'+symbol &&
+    (isSpotSource(venue)?isSpotSymbol(symbol):/^[\p{L}\p{N}]{1,48}USDT$/u.test(symbol??''));
+}
+
 export function instrumentParts(instrument: Instrument): [Source, SymbolName] {
   if (typeof instrument !== 'string') throw new Error('Unknown instrument.');
   const [source, symbol] = instrument.split(':');

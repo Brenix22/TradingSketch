@@ -8,3 +8,7 @@
 6. Publish only after owner approval. Test both download links signed out, compare the downloaded digest and run Demo from the extracted archive.
 
 [Signing tags](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-tags) · [Release links](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases)
+
+## Writing release notes
+
+Write in English. Lead with who should update and why. Include direct Windows and web links, separate lists of additions, fixes and removals, practical setup steps, platform limitations and the ZIP checksum. For sync changes, explain what moves between devices, when updates arrive, and how to handle offline work and conflicts.

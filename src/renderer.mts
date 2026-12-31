@@ -1,3 +1,4 @@
+import './pixel-grid.mts';
 import {tabTitle} from './tab-title.ts';
 import {firestoreSync} from './firestore-sync.mts';
 import { preferences, usePreferences } from './preferences.ts';
@@ -343,7 +344,10 @@ const { drawings, setTreeIndicators } = mountDrawingWorkspace(chart, api, platfo
 refreshTreeIndicators = () => setTreeIndicators(indicators.treeItems());
 refreshTreeIndicators();
 if(platform.accountId)bindLocalData(platform.accountId,api,()=>drawings.whenIdle());
-mountAccountSync(api,()=>drawings.whenIdle(),platform.accountId?firestoreSync(platform.accountId):platform.accountSync,platform.accountId);
+  mountAccountSync(api,()=>drawings.whenIdle(),platform.accountId?firestoreSync(platform.accountId):platform.accountSync,platform.accountId,platform.priceAlerts,{
+    ready:()=>drawings.canReceiveDrawings,
+    apply:(instrument,batch)=>drawings.receiveDrawings(instrument,batch)
+  });
 const paperOrders = mountPaperOrders(activeInstrument);
 
 function showOhlc(bar?: KLineData): void {
@@ -1052,6 +1056,7 @@ function updateView(initialView?: IntervalWindow | 'latest', configureChart?: ()
   if (zoom !== undefined) chart.setBarSpace(zoom);
   const changedInstrument = chart.getSymbol()?.ticker !== activeInstrument() || chart.getSymbol()?.pricePrecision !== digits;
   const changedPeriod = chart.getPeriod() !== periods[interval];
+  if (platform.accountId && (changedInstrument||changedPeriod)) window.dispatchEvent(new Event('ts-series-change'));
   if (changedInstrument) chart.setSymbol({ ticker: activeInstrument(), pricePrecision: digits, volumePrecision: 0 });
   if (changedPeriod) chart.setPeriod(periods[interval]);
   if (!changedInstrument && !changedPeriod) chart.resetData();

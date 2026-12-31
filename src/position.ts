@@ -79,14 +79,18 @@ function validTimestamp(timestamp: number): boolean {
 }
 
 export function normalizePositionAnchors(kind: PositionKind, anchors: readonly Anchor[], spec: PositionSpec): Anchor[] {
+  return checkedAnchors(kind,anchors,spec);
+}
+
+function checkedAnchors(kind:PositionKind, anchors:readonly Anchor[], spec?:PositionSpec):Anchor[] {
   const [start, stop, target, end] = anchors;
   if (anchors.length !== 4 || !start || !stop || !target || !end) throw new Error('Для позиции нужны четыре опорные точки.');
   if (!validTimestamp(start.timestamp) || !validTimestamp(end.timestamp) || end.timestamp <= start.timestamp) {
     throw new Error('Конец позиции должен быть позже её начала.');
   }
-  if (!positive(spec.tickSize)) throw new Error('Шаг цены инструмента должен быть больше нуля.');
+  if (spec && !positive(spec.tickSize)) throw new Error('Шаг цены инструмента должен быть больше нуля.');
   if (![start.value, stop.value, target.value].every(positive)) throw new Error('Цены входа, стопа и цели должны быть больше нуля.');
-  const [entryPrice, stopPrice, targetPrice] = [start, stop, target].map(({ value }) => incrementRound(value, spec.tickSize, 'nearest'));
+  const [entryPrice, stopPrice, targetPrice] = [start, stop, target].map(({ value }) => spec ? incrementRound(value, spec.tickSize, 'nearest') : value);
   if (![entryPrice, stopPrice, targetPrice].every(positive)) throw new Error('Цена не может быть меньше одного шага цены инструмента.');
   const long = kind === 'longPosition';
   if (long ? stopPrice >= entryPrice : stopPrice <= entryPrice) {
@@ -103,9 +107,7 @@ export function normalizePositionAnchors(kind: PositionKind, anchors: readonly A
   ];
 }
 
-export function calculatePosition(kind: PositionKind, anchors: readonly Anchor[], settings: PositionSettings, spec: PositionSpec) {
-  const [entry, stop, target] = normalizePositionAnchors(kind, anchors, spec).map(anchor => anchor.value);
-  if (!positive(spec.quantityStep) || !positive(spec.multiplier)) throw new Error('Шаг количества и множитель должны быть больше нуля.');
+function validateSettings(settings:PositionSettings) {
   if (!settings || !positive(settings.accountBalance)) throw new Error('Баланс счёта должен быть больше нуля.');
   if (settings.riskMode !== 'percent' && settings.riskMode !== 'fixed') throw new Error('Укажите риск в процентах или фиксированной суммой.');
   if (!positive(settings.riskPercent) || settings.riskPercent > 100) throw new Error('Процент риска должен быть больше 0 и не выше 100.');
@@ -116,6 +118,18 @@ export function calculatePosition(kind: PositionKind, anchors: readonly Anchor[]
     throw new Error('Комиссия за исполнение должна составлять от 0 до 100 %.');
   }
 
+}
+
+export function validateStoredPosition(kind:PositionKind, anchors:readonly Anchor[], settings:PositionSettings) {
+  validateSettings(settings);
+  const checked=checkedAnchors(kind,anchors);
+  if(checked.some((a,i)=>a.timestamp!==anchors[i].timestamp || a.value!==anchors[i].value)) throw Error('Invalid stored position.');
+}
+
+export function calculatePosition(kind: PositionKind, anchors: readonly Anchor[], settings: PositionSettings, spec: PositionSpec) {
+  const [entry, stop, target] = normalizePositionAnchors(kind, anchors, spec).map(anchor => anchor.value);
+  if (!positive(spec.quantityStep) || !positive(spec.multiplier)) throw new Error('Шаг количества и множитель должны быть больше нуля.');
+  validateSettings(settings);
   const riskBudget = settings.riskMode === 'fixed' ? settings.riskAmount : settings.accountBalance * (settings.riskPercent / 100);
   const { multiplier } = spec;
   const riskPerUnit = Math.abs(entry - stop) * multiplier;

@@ -1,3 +1,4 @@
+import {receiveRule} from './alert-record.ts';
 import { DatabaseSync } from 'node:sqlite';
 import {drawingTarget,bounds} from './drawing-alert.ts';
 import { shiftBucket,type DrawingBatch,type Instrument } from './model.ts';
@@ -26,6 +27,12 @@ export class AlertStore {
     this.db.prepare('INSERT OR REPLACE INTO rules VALUES(?,?)').run(a.id,JSON.stringify(a));
   }
   command(c:Command,now=Date.now()) {
+    if(c.op==='sync-rule'){
+      const rule=receiveRule(this.items.get(c.id),c,now);
+      if(rule){this.write(rule);this.items.set(rule.id,rule);}
+      else{this.db.prepare('DELETE FROM rules WHERE id=?').run(c.id);this.items.delete(c.id);}
+      return;
+    }
     if (c.op==='tray' && typeof c.value==='boolean') {
       this.db.prepare("INSERT OR REPLACE INTO prefs(k,v) VALUES('tray',?)").run(String(c.value));
       return;

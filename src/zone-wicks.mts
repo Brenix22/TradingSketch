@@ -1,3 +1,4 @@
+import {wickSpan} from './pixel-coordinates.mts';
 import { getFigureClass, registerFigure, type Bounding, type Chart, type Overlay, type OverlayFigure } from 'klinecharts';
 
 type Paint = { type: 'rect' | 'line'; shape: unknown; ink: unknown; chart: Chart; bounds: Bounding };
@@ -33,9 +34,6 @@ function makeMask(chart: Chart, bounds: Bounding, transform: DOMMatrix): Path2D 
   const {from,to} = chart.getVisibleRange();
   const mask = new Path2D();
   mask.rect(0,0,bounds.width,bounds.height);
-  // Include every backing-canvas pixel touched by the one-CSS-pixel wick at fractional display scaling.
-  const lowerPixel = (value: number, scale: number, offset: number) => (Math.floor(value*scale+offset+1e-6)-offset)/scale;
-  const upperPixel = (value: number, scale: number, offset: number) => (Math.ceil(value*scale+offset-1e-6)-offset)/scale;
   for (let i = Math.max(0,from); i < Math.min(data.length,to); i++) {
     const current = data[i];
     const {open,close,high,low} = current;
@@ -54,8 +52,7 @@ function makeMask(chart: Chart, bounds: Bounding, transform: DOMMatrix): Path2D 
     const top = Math.max(0,Math.min(highY,lowY)), bottom = Math.min(bounds.height,Math.max(highY,lowY));
     const upperWickEnd = Math.min(bottom,openY,closeY);
     const lowerWickStart = Math.max(top,openY,closeY);
-    const left = Math.max(0,lowerPixel(x,transform.a,transform.e));
-    const right = Math.min(bounds.width,upperPixel(x+1,transform.a,transform.e));
+    const [left,right]=wickSpan(x,transform);
     if (upperWickEnd > top) mask.rect(left,top,right-left,upperWickEnd-top);
     if (bottom > lowerWickStart) mask.rect(left,lowerWickStart,right-left,bottom-lowerWickStart);
   }

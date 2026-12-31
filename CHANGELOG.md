@@ -1,8 +1,64 @@
 # TradingSketch changelog
 
-## [0.4.4](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.4)
+## [0.4.33](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.33)
 
-[Open TradingSketch Web](https://tradingsketch.web.app) · [Download Windows x64](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.4/TradingSketch-0.4.4-Windows-x64.zip) · [Source code](https://github.com/Brenix22/TradingSketch/tree/v0.4.4)
+[Download Windows x64 (ZIP)](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.33/TradingSketch-0.4.33-Windows-x64.zip) · [Open TradingSketch Web](https://tradingsketch.web.app) · [Compare with the previous build](https://github.com/Brenix22/TradingSketch/compare/v0.4.23...v0.4.33)
+
+### Should you update?
+
+**Update on Windows if you chart on more than one device, use a scaled display, or work with custom indicators.** Draw a zone on ETH on your computer and you can see it appear on the same market on your phone without refreshing the chart. The web version already has these changes. Reload an older open tab once to get the update.
+
+### Set up cloud sync once per device
+
+1. **Start on the device that has your work.** Sign in, open **Profile → Data**, and choose **Download a copy** for a local backup. Guest drawings stay in the guest profile. Signing in does not automatically transfer them.
+2. Select **Cloud sync → Enable sync** and wait for **Synced**. If sync is already enabled, leave it on.
+3. On your other devices, sign in with the **same account** and enable sync there too. If both copies of an item have changed, choose **Keep cloud versions** to use the first device’s uploaded copy, or **Keep versions from this device** to keep the local edit. The choice applies to conflicting records.
+4. **Try it.** Open the same exchange, symbol and market type on both devices. Draw a rectangle, move it and then delete it. Spot and perpetual charts keep separate drawings.
+
+Saved drawings upload automatically. Open clients listen for changes and update the drawing layer in place, keeping the visible range and zoom. Switching markets or timeframes, returning to a tab and reconnecting also trigger checks. The periodic check remains as a fallback. Finish an active edit to let pending changes appear.
+
+Templates, chart settings, workspaces, watchlists, favorites, indicators, alert rules and uploaded profile pictures also sync. Some settings take effect the next time a view loads. Offline edits stay local until the app reconnects. If you closed the app before upload, reopen it on that device. You do not need to sign out and back in.
+
+### Added
+
+- **MACD, VWAP and Bollinger Bands** in the indicator catalog. The built-in VWAP starts a new session at midnight UTC.
+- **Import source** for local UTF-8 `.pine` and `.txt` files. Jump to the line that caused an editor error. The supported Pine subset now includes anchored `ta.vwap` with bands and `ta.bbw`. Full Pine compatibility is still in progress.
+- **Optional background web alerts** for supported markets. On iPhone, add the site to your Home Screen, launch it from the icon and allow notifications. Enable background alerts on each receiving device.
+
+### Fixed
+
+- A drawing for a contract missing from the local exchange catalog could block the entire workspace sync.
+- Thin wicks, candle edges, lines and indicator labels now align more closely with physical pixels, particularly at 125% display scaling.
+- Google sign-in on the iPhone Home Screen app now uses a same-window return flow. Failed sync attempts show which step failed, and retrying an initial connection preserves the action.
+- Changes made close together no longer postpone an earlier scheduled drawing check.
+
+### Removed and simplified
+
+- Removed the duplicate sidebar toggle on wide screens. Use the sidebar icons directly.
+- Removed the ten-rule limit per device for background alerts. Server checks run on a minute schedule and rotate through markets under load. Exchange availability and service capacity can delay or prevent delivery.
+- Removed the need to reload the chart to see incoming drawing edits.
+
+**Alert delivery is device-specific.** After adding, editing or deleting an alert elsewhere, open TradingSketch on the receiving phone and let it sync before relying on background notifications. Existing registered rules can run while the site is closed.
+
+### Windows installation and verification
+
+Close TradingSketch, extract the entire ZIP into a new folder and run **TradingSketch.exe**. Keep the files together. The two GitHub source archives are for developers.
+
+SHA-256 for `TradingSketch-0.4.33-Windows-x64.zip`
+
+```text
+7853c2b04d755249e31bb8b5ba5453a5ccf69fd6fd0b9a3a2c3286a83b9cfb3f
+```
+
+GitHub’s Verified badge covers the signed Git tag. The checksum above is for the Windows download.
+
+### Version history
+
+Two earlier releases now have new numbers. The former 0.4.4 is 0.4.23 and the former 0.4.2 is 0.4.11. Their original commits and Windows binaries are unchanged. If you already have either older build, download 0.4.33 for the changes above.
+
+## [0.4.23](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.23)
+
+[Open TradingSketch Web](https://tradingsketch.web.app) · [Download Windows x64](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.23/TradingSketch-0.4.23-Windows-x64.zip) · [Source code](https://github.com/Brenix22/TradingSketch/tree/v0.4.23)
 
 ### Five new drawing tools for Windows and web
 
@@ -20,7 +76,7 @@ The Windows download continues to support Google and email sign-in. Enable cloud
 
 Extract the ZIP and run `TradingSketch.exe` from the extracted folder. Keep the accompanying files together.
 
-SHA-256 for `TradingSketch-0.4.4-Windows-x64.zip`
+SHA-256 for `TradingSketch-0.4.23-Windows-x64.zip`
 
 ```text
 1fb4f17a967642eabeff0fc2dc5b7ebd3390a1d41ed1dff9a1302cf16c102232
@@ -28,7 +84,7 @@ SHA-256 for `TradingSketch-0.4.4-Windows-x64.zip`
 
 GitHub verifies the signed release commit and tag. The Windows executable has no Authenticode signature.
 
-[Full comparison with v0.4.32](https://github.com/Brenix22/TradingSketch/compare/v0.4.32...v0.4.4)
+[Full comparison with v0.4.32](https://github.com/Brenix22/TradingSketch/compare/v0.4.32...v0.4.23)
 
 ## [0.4.32](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.32)
 
@@ -153,9 +209,9 @@ Drawings, templates, watchlists, favorites and chart settings sync automatically
 - Fixed avatar sizing in the profile menu. Compressed workspace transfers and limited retries after connection failures.
 - Horizontal lines, horizontal rays and vertical lines appear on click. Moving the pointer before placement no longer draws a preview line.
 
-## [0.4.2](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.2)
+## [0.4.11](https://github.com/Brenix22/TradingSketch/releases/tag/v0.4.11)
 
-[Download for Windows x64](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.2/TradingSketch-0.4.2-Windows-x64.zip) · [Open the web app](https://tradingsketch.web.app) · [Source and build scripts](https://github.com/Brenix22/TradingSketch/tree/v0.4.2)
+[Download for Windows x64](https://github.com/Brenix22/TradingSketch/releases/download/v0.4.11/TradingSketch-0.4.11-Windows-x64.zip) · [Open the web app](https://tradingsketch.web.app) · [Source and build scripts](https://github.com/Brenix22/TradingSketch/tree/v0.4.11)
 
 ### Desktop profiles
 - Sign in with Google or email and password. Google sign-in opens Chrome on Windows when available. Choose your account in the browser, then return to the app.

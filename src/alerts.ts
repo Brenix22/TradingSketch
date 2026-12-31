@@ -19,7 +19,7 @@ export type Trigger = { id:string; instrument:Instrument; name:string; price:num
   detail?:string; direction:'up'|'down'; time:number; message:string };
 export type Snapshot = { alerts:PriceAlert[]; log:Trigger[]; feeds:Record<string,string>;
   custom:string; tray:boolean; native:boolean; warning:string; shown?:number };
-export type Command = { op:'list'|'audio' } | {op:'import';name:string;bytes:Uint8Array} | { op:'save'; id?:string; input:AlertInput }
+export type Command = {op:'sync-rule';id:string;expected?:string;rule?:PriceAlert} | { op:'list'|'audio' } | {op:'import';name:string;bytes:Uint8Array} | { op:'save'; id?:string; input:AlertInput }
   | { op:'pause'|'resume'|'delete'; id:string } | { op:'tray'; value:boolean };
 export type AlertEvent = { op:'sync' } | { op:'focus'; id:string; instrument:Instrument } |
   { op:'trigger'; event:Trigger; sound:AlertInput['sound']; volume:number };

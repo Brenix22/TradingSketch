@@ -23,6 +23,7 @@ const unary=new Map<string,(x:number)=>number>([
   ['math.log',Math.log],['math.log10',Math.log10],['math.exp',Math.exp],['math.abs',Math.abs],['math.sqrt',Math.sqrt]
 ]);
 const signatures=new Map<string,string[]>([
+  ['ta.vwap',['source','anchor','stdev_mult']],['ta.bbw',['series','length','mult']],
   ...[...average,'ta.change'].map((fn):[string,string[]]=>[fn,['source','length']]),
   ['ta.macd',['source','fastlen','slowlen','siglen']],['ta.bb',['series','length','mult']],
   ['ta.supertrend',['factor','atrPeriod']],['ta.atr',['length']],['ta.tr',['handle_na']],
@@ -113,9 +114,10 @@ export function compileStudy(code:string, settings:Settings={}, palette:string[]
     constants.set(id,v);
     return id;
   }
-  function source(name:string){
+  function source(name:string):number{
     const known=vars.get(name);
     if(known!==undefined)return known;
+    if(name==='ta.vwap')return call(name,[source('hlc3')]);
     if(name==='ta.tr')return op(bars=>trueRange(bars,false));
     if(!sources.includes(name)) return fail('Неизвестная переменная «'+name+'»');
     const id=op(b=>{
@@ -149,7 +151,33 @@ export function compileStudy(code:string, settings:Settings={}, palette:string[]
     windows.set(key,id);
     return id;
   }
+  function vwap(ids:number[],sign:number){
+    const [src,anchor,mult]=ids;
+    return op((bars,v)=>{
+      let total=0,mean=0,m2=0,started=false;
+      return v[src].map((x,i)=>{
+        const day=(n:number)=>Math.floor(bars[n].timestamp/86400000);
+        const reset=anchor===undefined ? !i||day(i)!==day(i-1) : !!v[anchor][i];
+        if(reset){started=true;total=mean=m2=0;}
+        if(!started)return NaN;
+        const weight=bars[i].volume??0;
+        if(weight>0&&Number.isFinite(weight)&&Number.isFinite(x)){
+          total+=weight;
+          const delta=x-mean;
+          mean+=delta*(weight/total);
+          m2+=weight*delta*(x-mean);
+        }
+        if(!total)return NaN;
+        return sign ? mean+sign*v[mult][i]*Math.sqrt(Math.max(0,m2/total)) : mean;
+      });
+    });
+  }
   function compileCall(fn:string,ids:number[]){
+    if(fn==='ta.vwap'&&(ids.length===1||ids.length===2))return vwap(ids,0);
+    if(fn==='ta.bbw'&&ids.length===3){
+      const [mid,upper,lower]=tuple('ta.bb',ids);
+      return op((_,v)=>v[mid].map((x,i)=>x?(v[upper][i]-v[lower][i])/x:NaN));
+    }
     const [a,b]=ids;
     if(fn==='ta.tr'&&ids.length===1)return op((bars,v)=>{
       const ranges=trueRange(bars,true);
@@ -270,6 +298,7 @@ export function compileStudy(code:string, settings:Settings={}, palette:string[]
     return args;
   }
   function tuple(fn:string,ids:number[]):number[]{
+    if(fn==='ta.vwap'&&ids.length===3)return [0,1,-1].map(sign=>vwap(ids,sign));
     const [a,b,c,d]=ids;
     if(fn==='ta.macd'&&ids.length===4){
       const fast=call('ta.ema',[a,b]),slow=call('ta.ema',[a,c]);

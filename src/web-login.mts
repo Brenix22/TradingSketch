@@ -2,34 +2,69 @@ import { openDialog, touchWeb } from './input-focus.mts';
 import {bindProfile,authMessage,logout} from './user-profile.mts';
 import {initializeApp} from 'firebase/app';
 import {initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,browserPopupRedirectResolver,
-  GoogleAuthProvider,signInWithCredential,signInWithPopup,signInWithEmailAndPassword,createUserWithEmailAndPassword,
+  GoogleAuthProvider,signInWithCredential,signInWithPopup,signInWithRedirect,getRedirectResult,signInWithEmailAndPassword,createUserWithEmailAndPassword,
   sendPasswordResetEmail,sendEmailVerification,setPersistence,browserSessionPersistence} from 'firebase/auth';
 declare const WEB_AUTH_CONFIG: {apiKey:string;authDomain:string;projectId:string;appId:string} | null;
 const config=WEB_AUTH_CONFIG;
-
 import {appLanguage} from './i18n.ts';
 
-export const auth=config?initializeAuth(initializeApp(config),{persistence:[indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence] }):null;
-if(auth) auth.languageCode=appLanguage;
+const site='tradingsketch.web.app';
+const hosted=location.origin==='https://'+site && document.documentElement.hasAttribute('data-web');
+const mobileLogin=hosted && (touchWeb() || matchMedia('(display-mode: standalone)').matches ||
+  (navigator as Navigator & {standalone?:boolean}).standalone || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ||
+  (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1));
+const pendingGoogle='ts-google-return';
+export const auth=config?initializeAuth(initializeApp(hosted?{...config,authDomain:site}:config),{persistence:[indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence]}):null;
+if(auth)auth.languageCode=appLanguage;
 const t=(en:string,ru:string)=>appLanguage==='ru'?ru:en;
 const login=t('Log in','Войти'), signup=t('Sign up','Регистрация');
+const retryGoogle=t('Google sign-in did not finish. Retry or use email.','Вход через Google не завершён. Повторите попытку или войдите по почте.');
+
+async function bounded<T>(request:Promise<T>,ms:number){
+  let timer:number|undefined;
+  try {
+    return await Promise.race([request,new Promise<never>((_,reject)=>{
+      timer=window.setTimeout(()=>reject({code:'ts/google-timeout'}),ms);
+    })]);
+  } finally {clearTimeout(timer);}
+}
+
+// Consume each redirect once. Never initiate another redirect on page load.
+export async function finishGoogleLogin(){
+  if(!auth || !hosted || !sessionStorage.getItem(pendingGoogle))return;
+  sessionStorage.removeItem(pendingGoogle);
+  const waiting=showLogin(t('Completing Google sign-in…','Завершаем вход через Google…'),true);
+  let message=retryGoogle;
+  try {
+    const result=await bounded(getRedirectResult(auth,browserPopupRedirectResolver),25000);
+    if(result?.user || auth.currentUser){
+      sessionStorage.setItem('ts-login','1');
+      return;
+    }
+  }catch(error){
+    if((error as {code?:string}).code!=='ts/google-timeout')message=authMessage(error);
+  }
+  finally {if(waiting.open)waiting.close();}
+  if(!auth.currentUser && waiting.returnValue!=='dismiss')showLogin(message);
+}
 
 export function accountAction(close:()=>void){
   const button=document.createElement('button');
   button.type='button';
   button.id='login-action';
-  const client=auth;
-  if(!client){button.hidden=true;return button;}
-  button.textContent=client.currentUser?t('Log out','Выйти'):login;
+  if(!auth){button.hidden=true;return button;}
+  button.textContent=auth.currentUser?t('Log out','Выйти'):login;
   button.onclick=async()=>{
     close();
-    if(client.currentUser) await logout(client);
-    else showLogin(client);
+    if(auth.currentUser) await logout(auth);
+    else showLogin();
   };
   return button;
 }
 
-function showLogin(auth:import("firebase/auth").Auth){
+function showLogin(initialMessage='',waiting=false){
+  if(!auth)throw Error('Sign-in is not configured');
+  const client=auth;
   const dialog=document.createElement('dialog');
   dialog.id='ts-login';
   dialog.setAttribute('aria-labelledby','login-title');
@@ -82,9 +117,10 @@ function showLogin(auth:import("firebase/auth").Auth){
     if(busy)return;
     busy=true;
     status.textContent=t('Please wait…','Подождите…');
-    try { await action(); }
+    try { await action(); if(client.currentUser && dialog.open)dialog.close(); }
     catch(error){
       const code=(error as {code?:string}).code;
+      if(code==='ts/google-timeout'){status.textContent=retryGoogle;return;}
       const reason=String(error).match(/desktop-google-(busy|timeout|browser|listener)/)?.[1];
       if(reason){
         status.textContent=reason==='busy'?t('Finish signing in in the browser tab already open.','Завершите вход в уже открытой вкладке браузера.'):
@@ -95,35 +131,49 @@ function showLogin(auth:import("firebase/auth").Auth){
       status.textContent=authMessage(error);
     } finally {busy=false;}
   }
-  el('login-close').onclick=()=>dialog.close();
+  el('login-close').onclick=()=>dialog.close('dismiss');
   dialog.onclose=()=>dialog.remove();
   el('login-switch').onclick=()=>{if(!busy){create=!create;display(false);}};
   el('login-back').onclick=()=>{if(!busy)display(false);};
-  el('email-login').onclick=()=>display(true);
+  el('email-login').onclick=()=>{if(!busy)display(true);};
   el('google-login').onclick=()=>run(async()=>{
-    if(!window.desktopGoogle) return signInWithPopup(auth,new GoogleAuthProvider(),browserPopupRedirectResolver);
+    if(!window.desktopGoogle){
+      const google=new GoogleAuthProvider();
+      if(!mobileLogin)return bounded(signInWithPopup(client,google,browserPopupRedirectResolver),120000);
+      status.textContent=t('Opening Google…','Открываем Google…');
+      sessionStorage.setItem(pendingGoogle,'1');
+      try{
+        return await bounded(signInWithRedirect(client,google,browserPopupRedirectResolver),20000);
+      }catch(error){
+        sessionStorage.removeItem(pendingGoogle);
+        throw error;
+      }
+    }
     status.textContent=t('Click Continue with Google in the browser, then choose your account.','В браузере нажмите «Продолжить с Google» и выберите аккаунт.');
     const token=await window.desktopGoogle();
     if(!dialog.open || !token){await window.googleFailed();return;}
     status.textContent=t('Confirming Google sign-in…','Подтверждаем вход через Google…');
-    try {return await signInWithCredential(auth,GoogleAuthProvider.credential(token));}
+    try {return await signInWithCredential(client,GoogleAuthProvider.credential(token));}
     catch(error){await window.googleFailed();throw error;}
   });
   el('recover').onclick=()=>{if(email.reportValidity())void run(async()=>{
-    await sendPasswordResetEmail(auth,email.value.trim());
+    await sendPasswordResetEmail(client,email.value.trim());
     status.textContent=t('Check your inbox.','Проверьте почту.');
   });};
   form.onsubmit=e=>{
     e.preventDefault();
     void run(async()=>{
       const persist=form.querySelector<HTMLInputElement>('[name=remember]')!.checked;
-      await setPersistence(auth,persist?indexedDBLocalPersistence:browserSessionPersistence);
-      const result=await (create?createUserWithEmailAndPassword:signInWithEmailAndPassword)(auth,email.value.trim(),password.value);
+      await setPersistence(client,persist?indexedDBLocalPersistence:browserSessionPersistence);
+      const result=await (create?createUserWithEmailAndPassword:signInWithEmailAndPassword)(client,email.value.trim(),password.value);
       if(create)await sendEmailVerification(result.user).catch(()=>{});
     });
   };
   display(false);
+  status.textContent=initialMessage;
+  if(waiting){busy=true;el('login-methods').hidden=true;}
   openDialog(dialog);
+  return dialog;
 }
 
 export function createProfileMenu(fullscreen?:()=>void){

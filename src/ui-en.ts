@@ -1071,6 +1071,14 @@ TradingSketch · Pine 6 (частично)|TradingSketch · Pine 6 subset
 Хранилище рисунков не поддерживает синхронизацию.|This drawing store does not support sync.
 Некорректный ключ рисунка.|Invalid drawing key.
 Синхронизация недоступна (HTTP {0}).|Sync is unavailable (HTTP {0}).
+Недостаточно места в хранилище браузера.|Browser storage is full.
+Облако отклонило доступ к данным.|Cloud access was denied.
+Не удалось подтвердить вход в аккаунт.|Could not verify your sign-in.
+Исчерпана квота облачного сервиса.|Cloud service quota reached.
+Браузер сообщает об отсутствии сети.|Your browser reports that you are offline.
+Не удалось прочитать формат сохранённых данных.|Could not read the saved data format.
+Объём данных превышает лимит синхронизации.|The workspace exceeds the sync size limit.
+Не удалось завершить синхронизацию.|Could not finish syncing.
 Добавьте текст|Add text
 + Добавить текст|+ Add text
 Текст прямоугольника|Rectangle text

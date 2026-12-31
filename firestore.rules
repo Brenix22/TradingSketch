@@ -11,6 +11,13 @@ service cloud.firestore {
         && request.resource.data.count is int && request.resource.data.count >= 1
         && request.resource.data.count <= 16 && request.resource.data.revision is int
         && request.resource.data.revision == (resource == null ? 1 : resource.data.revision + 1);
+      match /settings/shared {
+        allow get, delete: if owner(uid);
+        allow create, update: if owner(uid)
+          && request.resource.data.keys().hasOnly(['payload'])
+          && request.resource.data.payload is bytes
+          && request.resource.data.payload.size() <= 950000;
+      }
       match /parts/{part} {
         allow get, delete: if owner(uid);
         allow create, update: if owner(uid) && part.matches('^([0-9]|1[0-5])$')

@@ -51,6 +51,49 @@ function cloud() {
     setRace:()=>{race=true;}, version:()=>version};
 }
 
+test('indicators survive independent zoom, reload and removal across devices',async()=>{
+ const a=device(),b=device(),server=cloud();
+ const sync=(d:typeof a)=>syncWorkspace(d.api,server.transport,d.storage,{auto:true,apply:true,connect:true});
+ const tabs='workspace-chart-tabs',key='chart-indicators';
+ const rsi={id:'r',kind:'RSI',length:14},custom={id:'c',kind:'CUSTOM',study:{source:'plot(close)'}};
+ const save=(d:typeof a,zoom:number,indicators:object[])=>{
+   d.storage.setItem(key,JSON.stringify(indicators));
+   d.storage.setItem(tabs,JSON.stringify({active:'a',tabs:[{id:'a',view:{zoom,indicators}},{id:'other',view:{indicators:[rsi]}}]}));
+ };
+ const view=(d:typeof a)=>JSON.parse(d.storage.getItem(tabs)!).tabs[0].view;
+ save(a,10,[]);await sync(a);await sync(b);
+ save(b,20,[]);save(a,10,[rsi,custom]);await sync(a);await sync(b);
+ assert.deepEqual(view(b),{zoom:20,indicators:[rsi,custom]});
+ assert.equal(JSON.stringify(view(b).indicators),b.storage.getItem(key));
+ save(b,20,[{...rsi,length:7,hidden:true}]);await sync(b);await sync(a);
+ assert.deepEqual(view(a).indicators,[{...rsi,length:7,hidden:true}]);
+ save(a,10,[]);await sync(a);await sync(b);
+ assert.deepEqual(view(b).indicators,[]);
+ assert.deepEqual(JSON.parse(b.storage.getItem(tabs)!).tabs[1].view.indicators,[rsi]);
+});
+
+test('linked empty profile receives studies and simultaneous indicator edits stay unresolved',async()=>{
+ const a=device(),b=device(),server=cloud();
+ const sync=(d:typeof a)=>syncWorkspace(d.api,server.transport,d.storage,{auto:true,apply:true,connect:true});
+ const tabs='workspace-chart-tabs',key='chart-indicators';
+ function save(d:typeof a,id:string,length:number) {
+   const indicators=length?[{kind:'RSI',id:'r',length}]:[];
+   const view={indicators,layout:{selected:1,panels:[{indicators:[]},{indicators}]}};
+   d.storage.setItem(key,JSON.stringify(indicators));
+   d.storage.setItem(tabs,JSON.stringify({active:id,tabs:[{id,view}]}));
+ }
+ save(a,'pc',14);await sync(a);
+ save(b,'phone',0);await sync(b);
+ const view=JSON.parse(b.storage.getItem(tabs)!).tabs[0].view;
+ assert.equal(view.indicators[0].length,14);
+ assert.deepEqual(view.layout.panels[1].indicators,view.indicators);
+ assert.deepEqual(view.layout.panels[0].indicators,[]);
+ save(a,'pc',10);save(b,'phone',20);await sync(a);
+ assert.equal((await sync(b)).state,'conflict');
+ assert.equal(JSON.parse(b.storage.getItem(key)!)[0].length,20);
+ assert.equal(JSON.parse(server.version().records['pref/'+key])[0].length,10);
+});
+
 test('a local deletion made during upload survives a concurrent incoming change',async()=>{
   const a=device(), b=device(), server=cloud();
   const sync=(client:typeof a)=>syncWorkspace(client.api,server.transport,client.storage,{apply:true,auto:true,connect:true});

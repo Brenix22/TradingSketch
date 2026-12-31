@@ -1,10 +1,12 @@
+import {receiveRule} from './alert-record.ts';
+import {conditionText} from './drawing-alert.ts';
 import {evaluateAlert, feedKey, rearm, reviseAlert, type AlertAPI, type AlertEvent, type PriceAlert, type Trigger} from './alerts.ts';
 import {monitor} from './alert-feed.ts';
 import {appLanguage} from './i18n.ts';
 import {requestDelivery,deliver} from './web-notification.ts';
 
 // One tab monitors all saved alerts; browsers without Web Locks stay session-only.
-export function browserAlerts(profile=''):AlertAPI {
+export function browserAlerts(profile='',push?:{changed:()=>void;active:()=>boolean}):AlertAPI {
   const key='market-lens.tab-alerts.v1'+(profile?':'+profile:'');
   const shared=!!navigator.locks;
   const storage=()=>shared?localStorage:sessionStorage;
@@ -37,6 +39,7 @@ export function browserAlerts(profile=''):AlertAPI {
     const raw=JSON.stringify({alerts,log});
     storage().setItem(key,raw);
     revision=raw;
+    push?.changed();
   }
   function reconcile(){
     clearTimeout(expiry);
@@ -65,7 +68,7 @@ export function browserAlerts(profile=''):AlertAPI {
           if(a.desktop && !deliver(event,()=>{
             window.focus();
             notify({op:'focus',id:event.id,instrument:event.instrument});
-          })) failed=true;
+          },globalThis.Notification,conditionText(a))) failed=true;
           notify({op:'sync'});
         }
         reconcile();
@@ -84,6 +87,22 @@ export function browserAlerts(profile=''):AlertAPI {
       }finally{leader=false;release=undefined;reconcile();}
     }).catch(()=>{if(!abort.signal.aborted)failed=true;});
   }
+  if(push)window.addEventListener('ts-alert-history',e=>{
+    const events=(e as CustomEvent<(Trigger & {armed:number;completed:boolean})[]>).detail;
+    restore();
+    let updated=false;
+    for(const event of [...events].reverse()){
+      const a=alerts.find(x=>x.id===event.id&&x.armed===event.armed);
+      if(!a||log.some(x=>x.id===a.id&&(x.time===event.time||a.condition!=='position'&&Math.abs(x.time-event.time)<60000)))continue;
+      if(a.status!=='active')continue;
+      if(event.completed)a.status='triggered';
+      else if(a.condition==='position')a.entered=true;
+      log=[{...event,name:a.name,message:a.message},...log].slice(0,100);
+      updated=true;
+    }
+    if(updated){persist();reconcile();window.dispatchEvent(new Event('ts-rule-change'));}
+    notify({op:'sync'});
+  });
   return {
     listen(fn){
       notify=fn;
@@ -99,6 +118,7 @@ export function browserAlerts(profile=''):AlertAPI {
     },
     audio:async()=>null,
     async run(cmd){
+      if(cmd.op==='list')restore();
       if(cmd.op==='tray'||cmd.op==='import'||cmd.op==='audio')
         throw Error(ru?'Доступно в приложении Windows.':'Available in the Windows app.');
       if(cmd.op==='save'&&cmd.input.desktop&&navigator.userActivation?.isActive) await requestDelivery();
@@ -107,7 +127,11 @@ export function browserAlerts(profile=''):AlertAPI {
           restore();
           const now=Date.now();
           const previous=alerts;
-          if(cmd.op==='save'){
+          if(cmd.op==='sync-rule'){
+            const rule=receiveRule(alerts.find(a=>a.id===cmd.id),cmd,now);
+            alerts=alerts.filter(a=>a.id!==cmd.id);
+            if(rule)alerts.unshift(rule);
+          }else if(cmd.op==='save'){
             const old=alerts.find(a=>a.id===cmd.id);
             if(cmd.id&&!old) throw Error(ru?'Оповещение удалено.':'Alert deleted.');
             const next=reviseAlert(cmd.input,now,old);
@@ -117,6 +141,7 @@ export function browserAlerts(profile=''):AlertAPI {
             alerts=alerts.map(a=>a.id!==cmd.id?a:cmd.op==='pause'?{...a,status:'paused'}:rearm(a,now));
           try{persist();}catch(error){alerts=previous;throw error;}
           reconcile();
+          if(cmd.op==='sync-rule')notify({op:'sync'});
         };
         if(shared) await navigator.locks.request(key+'.edit',apply);
         else apply();
@@ -124,7 +149,8 @@ export function browserAlerts(profile=''):AlertAPI {
       const native=globalThis.Notification?.permission==='granted';
       let warning=shared?(ru?'Для оповещений держите сайт открытым.':'Keep the site open for alerts.')
         :(ru?'Оповещения работают только в этой вкладке.':'Alerts run only in this tab.');
-      if(alerts.some(a=>a.desktop)&&!native) warning+=ru?' Разрешите уведомления в браузере.':' Allow browser notifications.';
+    if(push?.active())warning=ru?'Фоновые проверки раз в минуту для оповещений браузера.':'Background checks every minute for browser notifications.';
+    if(alerts.some(a=>a.desktop)&&!native) warning+=ru?' Разрешите уведомления в браузере.':' Allow browser notifications.';
       if(failed) warning+=ru?' Проверьте доступ к хранилищу и уведомлениям.':' Check site storage and notification permissions.';
       return structuredClone({alerts,log,feeds,custom:'',tray:false,native,warning});
     }

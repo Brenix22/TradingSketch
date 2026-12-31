@@ -1,3 +1,4 @@
+import {axisStroke,snap} from './pixel-coordinates.mts';
 import type {IndicatorDrawParams,KLineData} from 'klinecharts';
 import type {Interval} from './model.ts';
 import type {Indicator} from './indicators.mts';
@@ -23,6 +24,7 @@ export function rsiRenderer(item:Indicator,base:Interval){
       const y=(v:number)=>yAxis.convertToPixel(v);
       const {width,height}=bounding;
       if(!height||!width)return true;
+      const m=ctx.getTransform();
       ctx.save();ctx.beginPath();ctx.rect(0,0,width,height);ctx.clip();
       const pen=(i:number)=>{
         ctx.lineWidth=item.view?.widths?.[i]??1;
@@ -34,7 +36,7 @@ export function rsiRenderer(item:Indicator,base:Interval){
       }
       for(const [i,v] of [high,mid,low].entries()){
         if(!enabled(i+2))continue;
-        pen(i+2);ctx.beginPath();ctx.moveTo(0,y(v));ctx.lineTo(width,y(v));ctx.stroke();
+        pen(i+2);axisStroke(ctx,0,y(v),width,y(v));
       }
       function line(key:typeof keys[number],index:number){
         pen(index);ctx.beginPath();
@@ -88,7 +90,7 @@ export function rsiRenderer(item:Indicator,base:Interval){
           const edge=x(to),v=y(rows[to].rsi!);
           ctx.strokeStyle=ctx.fillStyle=bull?'#089981':'#f23645';
           ctx.beginPath();ctx.moveTo(x(from),y(rows[from].rsi!));ctx.lineTo(edge,v);ctx.stroke();
-          ctx.fillText(bull?'Бычья':'Медвежья',edge,Math.min(height-2,Math.max(11,v+(bull?13:-5))));
+          ctx.fillText(bull?'Бычья':'Медвежья',snap(edge,m.a,m.e),snap(Math.min(height-2,Math.max(11,v+(bull?13:-5))),m.d,m.f));
         }
       }
       ctx.restore();return true;

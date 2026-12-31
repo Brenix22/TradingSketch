@@ -7,7 +7,8 @@ import { binanceBars, binanceCatalog } from './binance.ts';
 import { spotBars, spotCatalog, spotPageSize } from './spot-markets.ts';
 import { trimSnapshots } from './stream-cache.ts';
 import { connectBinanceCandles, type KlineUpdate } from './binance-live.ts';
-import { calculatePosition, isPositionKind, normalizePositionAnchors, positionSpec } from './position.ts';
+import { calculatePosition, isPositionKind, normalizePositionAnchors, positionSpec, validateStoredPosition } from './position.ts';
+import { isDrawingInstrument, spotMarketInfo } from './model.ts';
 import { aggregate, composedLimit, bucketStart, coarserIntervals, demoCandles, parseCsv, validateInterval } from './candles.ts';
 import {
   SYMBOLS, DETAILS, DRAWING_ANCHORS, sourceInterval, shiftBucket, isInterval, fitsInside, DURATIONS, TOOLS, candleCacheKey, instrumentParts, minimumDrawingAnchors, type Drawing, type Instrument, type Interval,
@@ -425,6 +426,10 @@ export async function createMarketEngine(store: MarketRepository, publish: (even
     }
     if (isPositionKind(drawing.kind)) {
       if (!drawing.position) throw new Error('Position settings are required.');
+      const [venue,symbol]=instrument.split(':');
+      if (isSpotSource(venue) ? !spotMarketInfo(instrument) : !isKnownSymbol(symbol)) {
+        return validateStoredPosition(drawing.kind,drawing.anchors,drawing.position);
+      }
       const spec = positionSpec(instrument);
       const normalized = normalizePositionAnchors(drawing.kind, drawing.anchors, spec);
       if (!normalized.every((anchor, index) => anchor.timestamp === drawing.anchors[index].timestamp && anchor.value === drawing.anchors[index].value)) {
@@ -502,7 +507,9 @@ export async function createMarketEngine(store: MarketRepository, publish: (even
         // Derive missing coarser intervals at read time from the nearest imported resolution.
         return { count: rows.length, intervals: [interval, ...coarserIntervals(interval)] };
       }
-      case 'drawings': instrumentParts(message.instrument); return store.drawings(message.instrument);
+      case 'drawings':
+        if(!isDrawingInstrument(message.instrument))throw Error('Unknown instrument.');
+        return store.drawings(message.instrument);
       case 'drawing-instruments': return store.drawingInstruments();
       case 'save':
         instrumentParts(message.instrument);
@@ -514,7 +521,7 @@ export async function createMarketEngine(store: MarketRepository, publish: (even
         return store.removeDrawing(message.instrument, message.id);
       case 'apply-drawings': {
         const { instrument, batch } = message;
-        instrumentParts(instrument);
+        if(!isDrawingInstrument(instrument))throw Error('Unknown instrument.');
         if (!batch || !Array.isArray(batch.upserts) || !Array.isArray(batch.removals)) throw new Error('Invalid drawing batch.');
         for (const drawing of batch.upserts) validateDrawing(drawing, instrument);
         for (const id of batch.removals) {

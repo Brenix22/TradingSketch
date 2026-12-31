@@ -63,3 +63,12 @@
 !/scripts/package-windows.mjs
 
 !/firestore.rules
+!/ui/alert-sw.js
+!/ui/alerts.webmanifest
+!/cloud/alerts/
+/cloud/alerts/*
+!/cloud/alerts/*.mjs
+!/cloud/alerts/schema.sql
+!/cloud/alerts/package*.json
+!/cloud/alerts/wrangler.example.json
+!/cloud/alerts/.gitignore

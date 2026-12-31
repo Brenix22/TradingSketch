@@ -11,16 +11,20 @@ const html = await readFile('ui/index.html','utf8');
 const entry = '<script src="../dist/ui.js" defer></script>';
 if (!html.includes(entry)) throw Error('Missing desktop entry');
 const hosts = [
+  'https://tradingsketch-alerts.tradingsketch.workers.dev',
   'https://api.binance.com','https://api.bytick.com',
   'https://fapi.binance.com','https://data-api.binance.vision','https://api.bybit.com','https://www.okx.com',
   'wss://fstream.binance.com','wss://data-stream.binance.vision','wss://stream.bybit.com',
   'wss://ws.okx.com','wss://ws-fapi.binance.com','wss://ws-api.binance.com'
 ];
-let page = html.replace(entry,'<link rel="stylesheet" href="web.css"><link rel="icon" href="icon.png"><script type="module" src="web.js"></script>')
+let page = html.replace("default-src 'none';","default-src 'none'; manifest-src 'self';").replace('</head>','<link rel="manifest" href="/alerts.webmanifest"><link rel="apple-touch-icon" href="/icon.png"></head>').replace(entry,'<link rel="stylesheet" href="web.css"><link rel="icon" href="icon.png"><script type="module" src="web.js"></script>')
   .replace("script-src 'self'; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com;", "script-src 'self' https://apis.google.com; frame-src __AUTH_FRAME__; worker-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://apis.google.com https://www.googleapis.com "+hosts.join(' ')+";")
   .replace('<html lang="ru">','<html lang="en" data-web>')
   .replaceAll('Market Lens','TradingSketch');
 const files = new Set(['index.html','web.js','browser-worker.js','icon.png']);
+files.add('alert-sw.js');files.add('alerts.webmanifest');
+await copyFile('ui/alerts.webmanifest',out+'/alerts.webmanifest');
+await build({entryPoints:['ui/alert-sw.js'],bundle:true,format:'iife',target:'es2022',outfile:out+'/alert-sw.js'});
 for(const [,name] of page.matchAll(/href="([\w-]+\.css)"/g)) files.add(name);
 for(const file of files) {
   if(file.endsWith('.png')) await copyFile('ui/'+file,out+'/'+file);

@@ -59,6 +59,8 @@
 #alerts-panel p {margin:8px;color:#aaa}
 #alerts-panel p[role=status] {color:#ffb27b}
 #alerts-panel p:empty {display:none}
+#alerts-panel .background-alerts{margin:6px 8px;padding:8px;border:1px solid #494950;border-radius:7px;background:#242428;color:#ddd;font-size:13px}
+#alerts-panel .background-status:not(:empty){margin:4px 8px;line-height:1.35;color:#bbb;white-space:pre-line;max-height:85px;overflow:auto}
 #alert-list {min-height:0;overflow:auto;scrollbar-width:thin}
 #alert-list article {position:relative;border-bottom:1px solid #242424}
 #alert-list article.chosen {box-shadow:inset 0 0 0 1.5px #999;border-radius:6px}

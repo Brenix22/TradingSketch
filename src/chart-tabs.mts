@@ -217,7 +217,9 @@ export function mountChartTabs(read: () => View, apply: (view: View) => void,
     event.stopImmediatePropagation();
     action();
   }, true);
-  if (!document.documentElement.hasAttribute('data-web')) window.addEventListener('beforeunload', sync);
+  if (!document.documentElement.hasAttribute('data-web')) window.addEventListener('beforeunload', () => {
+    if (!document.documentElement.hasAttribute('data-sync-reload')) sync();
+  });
   return {
     start: (first?:Instrument) => {
       if(first){

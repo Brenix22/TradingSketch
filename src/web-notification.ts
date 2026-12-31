@@ -1,3 +1,5 @@
+import {alertNotice} from './alert-notice.ts';
+import {appLanguage} from './i18n.ts';
 import type { Trigger } from './alerts.ts';
 
 export async function requestDelivery(api=globalThis.Notification) {
@@ -6,12 +8,12 @@ export async function requestDelivery(api=globalThis.Notification) {
   } catch { /* The in-app alert is still available. */ }
 }
 
-export function deliver(event:Trigger,focus:()=>void,api=globalThis.Notification) {
+export function deliver(event:Trigger,focus:()=>void,api=globalThis.Notification,condition?:string) {
   if(api?.permission!=='granted') return false;
   try {
-    const notice=new api([event.instrument,event.name].filter(Boolean).join(' · '),{
-      body:[event.actual,event.detail,event.message].filter(Boolean).join(' · '),
-      tag:event.id,silent:true
+    const {title,body}=alertNotice(event,condition,appLanguage);
+    const notice=new api(title,{
+      body,icon:'/icon.png',tag:event.id,silent:true
     });
     notice.onclick=()=>{notice.close();focus();};
     return true;

@@ -1,6 +1,8 @@
 import { openDialog, touchWeb } from './input-focus.mts';
 import { translate as uiText, localizedMarkup as uiMarkup, appLocale } from './i18n.ts';
 import { preferences } from './preferences.ts';
+import { builtinStudies } from './builtin-studies.ts';
+import { appLanguage as studyLanguage } from './i18n.ts';
 import {rsiOptions,type RsiOptions} from './rsi.ts';
 import {rsiRenderer} from './rsi-draw.mts';
 import {mapperOptions,type MapperOptions,type MapperRow} from './structure-mapper.ts';
@@ -362,6 +364,9 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
         save();
       });
     }
+    if(category!=='mine')for(const study of builtinStudies){
+      entry(study.id,study.name,studyLanguage==='ru'?study.ru:study.label,()=>apply({source:study.source}));
+    }
     if(!results.children.length){
       const empty=document.createElement('div');
       empty.className='study-empty';
@@ -567,10 +572,11 @@ export function mountIndicators(chart: Chart, onChange: () => void, current:()=>
     if(add({...structuredClone(item),id:crypto.randomUUID()}))save();
   }
   function more(anchor:HTMLElement,item:Indicator){
-    const key=item.study?.libraryId??item.kind;
+    const builtin=builtinStudies.find(s=>s.source===item.study?.source);
+    const key=item.study?.libraryId??builtin?.id??item.kind;
     const instance=chart.getIndicators({id:item.id})[0];
     const price=(instance?.result.at(-1) as Record<string,number>|undefined)?.[instance?.figures[0]?.key];
-    const canFavorite=!item.study||library().some(d=>d.id===key);
+    const canFavorite=!item.study||!!builtin||library().some(d=>d.id===key);
     menu.open(anchor,{
       target:item,name:indicatorTitle(item),interval:current(),separate:paneFor(item)!=='candle_pane',
       favorite:favorites.has(key),toggleFavorite:canFavorite?()=>{

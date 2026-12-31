@@ -128,6 +128,7 @@ export function startAlerts(win:BrowserWindow,directory=app.getPath('userData'))
     if (c.op!=='list') {
       if (c.op==='tray' && typeof c.value==='boolean') updateTray(c.value);
       store.command(c);
+      if(c.op==='sync-rule')sync();
       reconcile();
     }
     const result:Snapshot={alerts:[...store.items.values()],log:store.history(),feeds:Object.fromEntries(status),shown,

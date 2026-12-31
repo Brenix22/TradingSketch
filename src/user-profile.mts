@@ -52,6 +52,8 @@ export function bindProfile(auth:Auth,user:User,guest:HTMLButtonElement,menu:HTM
   identity.title=t('Edit profile','Изменить профиль');
  };
  refresh();
+ window.addEventListener('ts-avatar-change',refresh);
+ window.addEventListener('storage',e=>{if(e.key==='ts.avatar.'+user.uid)refresh()});
  identity.tabIndex=0;identity.role='button';identity.className='ts-identity';
  identity.onclick=()=>{menu.hidePopover();openSettings(auth,user,refresh)};
  identity.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();identity.click()}};
@@ -105,7 +107,7 @@ function openSettings(auth:Auth,user:User,refresh:()=>void){
      canvas.getContext('2d')!.drawImage(src,(src.width-side)/2,(src.height-side)/2,side,side,0,0,144,144);src.close();
      localPhoto=canvas.toDataURL('image/jpeg',.85);
      const preview=new Image();preview.className='ts-photo';preview.src=localPhoto;avatar.replaceChildren(preview);
-     msg(t('Photo saved on this device when you save the profile.','Фото сохранится на этом устройстве при сохранении профиля.'));
+     msg(t('Save your profile to apply this photo.','Сохраните профиль, чтобы применить фото.'));
     }catch{msg(t('Choose a PNG, JPEG or WebP under 5 MB.','Выберите PNG, JPEG или WebP до 5 МБ.'))}
    };
    button(t('Choose photo on this device','Выбрать фото на устройстве'),async()=>{file.click();msg('')});
@@ -120,6 +122,7 @@ function openSettings(auth:Auth,user:User,refresh:()=>void){
     await updateProfile(user,{displayName:name.value.trim(),photoURL:photo.value||null});
     if(localPhoto===null)localStorage.removeItem('ts.avatar.'+user.uid);
     else if(localPhoto)localStorage.setItem('ts.avatar.'+user.uid,localPhoto);
+    if(localPhoto!==undefined)window.dispatchEvent(new Event('ts-rule-change'));
     refresh();render();msg(t('Profile saved.','Профиль сохранён.'));
    },'primary');
    text(user.email??'');
@@ -194,7 +197,7 @@ function openSettings(auth:Auth,user:User,refresh:()=>void){
    }else if(kind==='password'){
     await updatePassword(user,value);await reload(user);render();msg(t('Password saved.','Пароль сохранён.'));
    }else{
-    await eraseWorkspace(user.uid);await sessions.clear();await deleteUser(user);localStorage.removeItem('ts.avatar.'+user.uid);dialog.close();
+    await eraseWorkspace(user.uid);await sessions.clear();await deleteUser(user);localStorage.removeItem('ts.avatar.'+user.uid);localStorage.removeItem('ts.shared.v1.'+user.uid);dialog.close();
    }
   },kind==='delete'?'danger':'primary');
  }

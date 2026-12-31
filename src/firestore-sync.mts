@@ -1,6 +1,7 @@
 import {packWorkspace,unpackWorkspace} from './workspace-codec.ts';
 import {getAuth} from 'firebase/auth';
 import {Bytes,doc,getDoc,getFirestore,runTransaction} from 'firebase/firestore/lite';
+import {doc as liveDoc,getFirestore as liveDb,onSnapshot} from 'firebase/firestore';
 import {validateSyncSnapshot,type SyncTransport,type SyncSnapshot} from './sync-model.ts';
 
 function refs(uid:string){
@@ -23,6 +24,14 @@ export function firestoreSync(uid:string):SyncTransport{
  };
  let cached:SyncSnapshot|undefined;
  return {
+    listen(changed,failed){
+      // Only watch the revision. Keep multipart reads and commits server-authoritative.
+      return onSnapshot(liveDoc(liveDb(),'workspaces',uid),snapshot=>{
+        if(user()?.uid!==uid || snapshot.metadata.fromCache)return;
+        const revision=snapshot.data()?.revision;
+        if(typeof revision==='number' && cached?.revision!==revision)changed();
+      },failed);
+    },
   async profile(){return user()?.uid===uid?{id:uid,email:user()?.email??''}:null},
   async download(account){
    guard(account);
@@ -53,7 +62,7 @@ export function firestoreSync(uid:string):SyncTransport{
     for(let i=0;i<count;i++)tx.set(part(i),{revision,payload:Bytes.fromUint8Array(bytes.slice(i*size,(i+1)*size))});
     for(let i=count;i<old.count;i++)tx.delete(part(i));
     return {revision,records:snapshot.records};
-   },{maxAttempts:1});
+   },{maxAttempts:3});
    guard(account);
    if(saved)cached=saved;
    return saved;
@@ -68,6 +77,7 @@ export async function eraseWorkspace(uid:string){
   const {count}=header((await tx.get(root)).data());
   if(getAuth().currentUser?.uid!==uid)throw Error('Profile mismatch');
   for(let i=0;i<count;i++)tx.delete(part(i));
+  tx.delete(doc(root,'settings','shared'));
   if(count)tx.delete(root);
  });
 }

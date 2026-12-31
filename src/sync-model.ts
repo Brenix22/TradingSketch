@@ -1,9 +1,10 @@
-import { isSpotSource, isSpotSymbol, SOURCES, type Instrument } from './model.ts';
+import { isDrawingInstrument, type Instrument } from './model.ts';
 
 export type SyncRecords = Record<string, string>;
 export type SyncSnapshot = { revision: number; records: SyncRecords };
 export type SyncProfile = { id: string; email: string };
 export interface SyncTransport {
+  listen?(changed:()=>void, failed:()=>void):()=>void;
   profile(): Promise<SyncProfile | null>;
   download(account: string): Promise<SyncSnapshot>;
   upload(account: string, snapshot: SyncSnapshot): Promise<SyncSnapshot | null>;
@@ -31,9 +32,7 @@ export function drawingSyncKey(instrument: Instrument, id: string) {
 export function parseDrawingSyncKey(key: string): [Instrument, string] | undefined {
   const [, instrument, encoded] = /^drawing\/([^/]+)\/([^/]+)$/.exec(key) ?? [];
   if (!instrument || !encoded) return;
-  const [venue,symbol] = instrument.split(':');
-  if (!(SOURCES as readonly string[]).includes(venue) || instrument !== venue+':'+symbol ||
-      !(isSpotSource(venue) ? isSpotSymbol(symbol) : /^[\p{L}\p{N}]{1,48}USDT$/u.test(symbol ?? ''))) return;
+  if (!isDrawingInstrument(instrument)) return;
   try {
     const id = decodeURIComponent(encoded);
     if (id.length >= 1 && id.length <= 80 && drawingSyncKey(instrument as Instrument,id) === key) {

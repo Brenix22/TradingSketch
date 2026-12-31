@@ -353,6 +353,35 @@ export class ChartDrawings {
     this.options = options;
   }
 
+  get canReceiveDrawings() {
+    return (!this.instrument || this.ready) && !this.pending && !this.placementDraft && !this.zoneTextDraft;
+  }
+
+  receiveDrawings(instrument:Instrument, batch:import('./model.ts').DrawingBatch) {
+    const changed=new Set([...batch.removals,...batch.upserts.map(d=>d.id)]);
+    const history=this.histories.get(instrument);
+    if(history)for(const direction of ['undo','redo'] as const){
+      history[direction]=history[direction].filter(step=>!step.entries.some(entry=>changed.has(entry.id)));
+    }
+    if(instrument===this.instrument && this.ready){
+      for(const id of batch.removals){
+        this.saved.delete(id);
+        this.chart.removeOverlay({id});
+        if(this.hoveredId===id)this.hoveredId=undefined;
+        if(this.raised?.id===id)this.raised=undefined;
+      }
+      for(const drawing of batch.upserts){
+        const previous=this.saved.get(drawing.id);
+        this.saved.set(drawing.id,drawing);
+        this.syncOverlay(drawing,previous);
+      }
+      if(batch.removals.some(id=>this.selectedIds.has(id)))this.selectIds([...this.selectedIds].filter(id=>this.saved.has(id)));
+      else this.notify();
+      this.notifyHistory();
+    }
+    this.onStored?.();
+  }
+
   async show(instrument: Instrument): Promise<void> {
     const priorSelection = this.instrument === instrument ? this.selectedId : undefined;
     this.cancel();

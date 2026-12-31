@@ -125,6 +125,7 @@ export function mountAlerts(api:AlertAPI,chart:Chart,host:HTMLElement,active:()=
   async function execute(c:Command) {
     try {
       snapshot=await api.run(c);
+      if(['save','resume','pause','delete'].includes(c.op))window.dispatchEvent(new Event('ts-rule-change'));
       panel.render(snapshot);
       redraw();
       return true;
@@ -240,6 +241,7 @@ export function mountAlerts(api:AlertAPI,chart:Chart,host:HTMLElement,active:()=
     if (e.op==='sync') void execute({op:'list'});
     if (e.op==='focus') navigate(e.instrument,e.id,true);
     if (e.op==='trigger') {
+      window.dispatchEvent(new Event('ts-rule-change'));
       const t=e.event;
       void audio.play(e.sound,e.volume);
       panel.notify(t,snapshot.alerts.find(a=>a.id===t.id));

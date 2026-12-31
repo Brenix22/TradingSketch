@@ -1,3 +1,4 @@
+import {axisStroke,snap} from './pixel-coordinates.mts';
 import type {IndicatorDrawParams, KLineData} from 'klinecharts';
 import type {DrawingSet} from './study-blocks.ts';
 import type {compileStudy} from './study.ts';
@@ -15,6 +16,7 @@ export function studyRenderer(program:ReturnType<typeof compileStudy>,view?:{lin
     draw({ctx,xAxis,yAxis,bounding}:IndicatorDrawParams<unknown,unknown,unknown>){
       if(!drawings)return false;
       const {width,height}=bounding;
+      const m=ctx.getTransform();
       ctx.save();
       ctx.beginPath();ctx.rect(0,0,width,height);ctx.clip();
       if(view?.lines!==false)for(const line of drawings.lines.values()){
@@ -27,7 +29,7 @@ export function studyRenderer(program:ReturnType<typeof compileStudy>,view?:{lin
         if(Math.max(x,end)<0||Math.min(x,end)>width)continue;
         ctx.setLineDash(line.style==='line.style_dashed'?[6,4]:line.style==='line.style_dotted'?[1,3]:[]);
         ctx.lineWidth=line.width;ctx.strokeStyle=line.color;
-        ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(end,price);ctx.stroke();
+        if(!axisStroke(ctx,x,y,end,price)){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(end,price);ctx.stroke();}
       }
       ctx.textAlign='center';ctx.textBaseline='middle';
       if(view?.labels!==false)for(const tag of drawings.labels.values()){
@@ -44,7 +46,7 @@ export function studyRenderer(program:ReturnType<typeof compileStudy>,view?:{lin
         ctx.moveTo(x,y);ctx.lineTo(x-5,y+direction*7);ctx.lineTo(x+5,y+direction*7);ctx.closePath();
         ctx.fill();
         ctx.fillStyle=tag.ink;
-        ctx.fillText(tag.text,x,top+h/2,420);
+        ctx.fillText(tag.text,snap(x,m.a,m.e),snap(top+h/2,m.d,m.f),420);
       }
       ctx.restore();
       return false;

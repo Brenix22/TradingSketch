@@ -32,6 +32,7 @@ export function mountSidebar(workspace: HTMLElement) {
   const isVisible = () => compact.matches ? drawerVisible : desktopVisible;
 
   function renderVisibility(): void {
+    toggle.hidden = !compact.matches;
     const visible = isVisible();
     const modal = compact.matches && visible;
     workspace.dataset.sidebarVisible = String(visible);
@@ -70,7 +71,7 @@ export function mountSidebar(workspace: HTMLElement) {
     renderVisibility();
     if (openingDesktop && !drag) render(preferredWidth);
     if (openingDrawer) close.focus();
-    else if (!visible && moveFocus) toggle.focus();
+    else if (!visible && moveFocus) (compact.matches ? toggle : activeTab).focus();
   }
 
   toggle.addEventListener('click', () => setVisible(toggle.getAttribute('aria-expanded') !== 'true'));
@@ -96,7 +97,7 @@ export function mountSidebar(workspace: HTMLElement) {
     const focusWasInSidebar = sidebar.contains(document.activeElement);
     drawerVisible = false;
     renderVisibility();
-    if (focusWasInSidebar && (compact.matches || !desktopVisible)) toggle.focus();
+    if (focusWasInSidebar && (compact.matches || !desktopVisible)) (compact.matches ? toggle : activeTab).focus();
   });
   renderVisibility();
 

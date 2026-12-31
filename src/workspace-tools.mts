@@ -214,8 +214,8 @@ export function mountDrawingWorkspace(
   const webTools=document.documentElement.hasAttribute('data-web');
   const drawings: ChartDrawings = new ChartDrawings(chart, {
     drawings: instrument => api.drawings(instrument),
-    saveDrawing: (instrument, drawing) => saves.persist(() => api.saveDrawing(instrument, drawing).then(()=>{window.dispatchEvent(new Event("ts-workspace-change"))})),
-    applyDrawings: (instrument, batch) => saves.persist(() => api.applyDrawings(instrument, batch).then(()=>{window.dispatchEvent(new Event("ts-workspace-change"))}))
+    saveDrawing: (instrument, drawing) => saves.persist(() => api.saveDrawing(instrument, drawing).then(()=>{window.dispatchEvent(new Event("ts-drawing-saved"))})),
+    applyDrawings: (instrument, batch) => saves.persist(() => api.applyDrawings(instrument, batch).then(()=>{window.dispatchEvent(new Event("ts-drawing-saved"))}))
   }, setTool, () => {}, chartText.open, report, renderObjects, editObject, {
     defaults: lastStyle, interval, cancelNote: chartText.cancel,
     rememberStyle: item => preferences.setItem('drawing-last:' + item.kind, JSON.stringify({ style:item.style, position:item.position })),

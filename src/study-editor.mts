@@ -1,5 +1,5 @@
 import { openDialog, touchWeb } from './input-focus.mts';
-import { translate as uiText, localizedMarkup as uiMarkup } from './i18n.ts';
+import { appLanguage, translateDiagnostic, translate as uiText, localizedMarkup as uiMarkup } from './i18n.ts';
 import { preferences } from './preferences.ts';
 import { compileStudy, suggestions, type Settings } from './study.ts';
 
@@ -84,6 +84,47 @@ export function mountStudyEditor(apply:(study:StudyData,target?:string)=>string,
     note.textContent=text;
     note.dataset.error=String(error);
   }
+  function diagnostic(error:unknown){
+    const text=error instanceof Error?error.message:String(error);
+    const line=Number(/^(?:Строка|Line) (\d+)/.exec(text)?.[1]);
+    message(translateDiagnostic(text),true);
+    if(!line)return;
+    const jump=document.createElement('button');
+    jump.type='button';
+    jump.textContent=appLanguage==='ru'?'Перейти к строке '+line:'Go to line '+line;
+    jump.onclick=()=>{
+      const rows=input.value.split('\n'),index=Math.min(line,rows.length)-1;
+      const start=rows.slice(0,index).reduce((n,row)=>n+row.length+1,0);
+      if(!touchWeb())input.focus();
+      input.setSelectionRange(start,start+rows[index].length);
+      input.scrollLeft=0;
+      input.scrollTop=Math.max(0,(index-2)*(parseFloat(getComputedStyle(input).lineHeight)||20));
+      sync();caret();
+    };
+    note.prepend(jump);
+  }
+  function importSource(){
+    const picker=document.createElement('input');
+    picker.type='file';picker.accept='.pine,.txt,text/plain';
+    picker.onchange=async()=>{
+      const file=picker.files?.[0];
+      if(!file)return;
+      let source:string;
+      try{
+        if(file.size>256003||!(/\.(pine|txt)$/i.test(file.name)))throw Error();
+        source=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()).replace(/\r\n?/g,'\n');
+        if(!source.trim()||source.includes('\0')||source.length>64000)throw Error();
+      }catch{
+        message(appLanguage==='ru'?'Выберите непустой файл .pine или .txt в UTF-8 до 64 000 символов.':'Choose a non-empty UTF-8 .pine or .txt file up to 64,000 characters.',true);
+        return;
+      }
+      if(!await abandon())return;
+      load({id:'',name:file.name.replace(/\.[^.]+$/,''),source},true);
+      try{compileStudy(source);message(appLanguage==='ru'?'Код проверен. Добавьте индикатор на график.':'Code checked. Add the indicator to the chart.');}
+      catch(error){diagnostic(error);}
+    };
+    picker.click();
+  }
   function sync(){
     lines.style.transform='translateY(-'+input.scrollTop+'px)';
     pre.style.transform='translate(-'+input.scrollLeft+'px,-'+input.scrollTop+'px)';
@@ -163,13 +204,14 @@ export function mountStudyEditor(apply:(study:StudyData,target?:string)=>string,
     return open({id:file?.id??'',name:file?.name??compileStudy(data.source).title,source:data.source},id);
   }
   function run(duplicate=false){
+    clearTimeout(timer);
     try{
       const study:StudyData={source:input.value,libraryId:doc.id||undefined};
       compileStudy(study.source);
       const replace=duplicate?undefined:target;
       target=apply(study,replace);
       heading();message(replace?uiText('Индикатор обновлён'):uiText('Индикатор добавлен на график'));
-    }catch(e){message((e as Error).message,true);}
+    }catch(e){diagnostic(e);}
   }
   function menuItem(label:string,action:()=>void,hint=''){
     const b=document.createElement('button'),small=document.createElement('small');
@@ -186,6 +228,7 @@ export function mountStudyEditor(apply:(study:StudyData,target?:string)=>string,
     if(!popup.hidden){popup.hidden=true;return;}
     showMenu(side);
     menuItem(uiText('Сохранить'),()=>save(),'Ctrl+S');
+    menuItem(appLanguage==='ru'?'Импорт кода':'Import source',importSource,'.pine / .txt');
     menuItem(uiText('Создать копию'),()=>save('copy'));
     menuItem(uiText('Переименовать'),()=>save('rename'));
     menuItem(uiText('История версий'),()=>{
@@ -231,7 +274,7 @@ export function mountStudyEditor(apply:(study:StudyData,target?:string)=>string,
   input.onselectionchange=caret;
   input.oninput=()=>{
     dirty=true;draw();draft();message();clearTimeout(timer);
-    timer=window.setTimeout(()=>{try{compileStudy(input.value);}catch(e){message((e as Error).message,true);}},420);
+    timer=window.setTimeout(()=>{try{compileStudy(input.value);}catch(e){diagnostic(e);}},420);
   };
   dock.onkeydown=e=>{
     e.stopPropagation();
